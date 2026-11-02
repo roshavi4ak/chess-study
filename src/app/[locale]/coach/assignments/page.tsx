@@ -1,4 +1,4 @@
-import { auth } from "@/auth";
+import { getCoachContext } from "@/lib/clubAccess";
 import { redirect } from "next/navigation";
 import { getLocale, getTranslations } from "next-intl/server";
 import { getAssignmentOptions, getCoachOverview } from "@/app/actions/assignments";
@@ -9,8 +9,8 @@ import DeleteAssignmentButton from "@/components/DeleteAssignmentButton";
 import { findCurriculumLevel } from "@/lib/curriculum";
 
 export default async function CoachAssignmentsPage() {
-    const session = await auth();
-    if (session?.user?.role !== "COACH") redirect("/dashboard");
+    const coach = await getCoachContext();
+    if (!coach) redirect("/dashboard");
 
     const [t, tCategories, tLevels, locale, overview, options] = await Promise.all([
         getTranslations("CoachHomework"),
@@ -66,7 +66,10 @@ export default async function CoachAssignmentsPage() {
                                     </p>
                                     {assignment.note && <p className="text-sm italic text-gray-600 dark:text-gray-300 mt-1">“{assignment.note}”</p>}
                                 </div>
-                                {assignment.ownedByMe && <DeleteAssignmentButton id={assignment.id} />}
+                                {assignment.ownedByMe && <div className="flex items-start gap-2 shrink-0">
+                                    <Link href={`/coach/assignments/${assignment.id}/edit`} className="p-2 text-sm text-blue-600 dark:text-blue-400 hover:underline">{t("edit")}</Link>
+                                    <DeleteAssignmentButton id={assignment.id} />
+                                </div>}
                             </div>
                             <div className="flex flex-wrap gap-2">
                                 {assignment.progress.map(entry => (

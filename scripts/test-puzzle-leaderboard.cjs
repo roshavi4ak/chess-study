@@ -28,6 +28,7 @@ const group = (userId, points, challengePoints, success = true) => ({
 function statistics(rows) {
     return loadSource('../src/app/actions/statistics.ts', {
         '@/lib/leaderboardWeeks': weekModule,
+        '@/auth': { auth: async () => ({ user: { id: 'viewer', clubId: 'club-1' } }) }, '@/lib/clubScope': loadSource('../src/lib/clubScope.ts'),
         '@/lib/db': { prisma: {
             puzzleAttempt: { groupBy: async query => {
                 if (query.by.length === 1) {
@@ -96,11 +97,14 @@ test('leaderboard uses stored challenge points and retains students outside the 
     }));
     const { getLeaderboardData } = loadSource('../src/app/actions/leaderboard.ts', {
         '@/lib/leaderboardWeeks': weekModule,
+        '@/auth': { auth: async () => ({ user: { id: 'viewer', clubId: 'club-1' } }) }, '@/lib/clubScope': loadSource('../src/lib/clubScope.ts'),
         '@/lib/leaderboardExclusions': { getExcludedLichessIds: async () => ['coach'] },
         '@/lib/db': { prisma: {
             user: { findMany: async query => {
                 if (!query.select.name) {
                     assert.deepEqual(query.where.lichessId.notIn, ['coach']);
+                    assert.equal(query.where.memberships.some.clubId, 'club-1');
+                    assert.equal(query.where.role, 'STUDENT');
                     return students.map(({ id }) => ({ id }));
                 }
                 assert.equal(query.select.puzzleAttempts.select.challengePoints, true);

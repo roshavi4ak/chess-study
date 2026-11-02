@@ -7,6 +7,7 @@ import { Menu, X, LogOut } from "lucide-react";
 import { useState, useSyncExternalStore } from "react";
 import { useParams } from "next/navigation";
 import LanguageSwitcher from "./LanguageSwitcher";
+import ClubSwitcher from "./ClubSwitcher";
 
 const subscribeNoop = () => () => {};
 
@@ -107,6 +108,8 @@ export default function Navbar() {
                     </div>
                 </div>
             </div>
+
+            <ClubSwitcher />
 
             {/* Mobile menu */}
             {isOpen && (

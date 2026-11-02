@@ -30,7 +30,7 @@ const weekly = (kind, index, score, date = '2026-10-19T12:00:00Z') => ({ kind, u
 
 function playActions({ mine = [], week = [], allTime = [], fail = false } = {}) {
     return loadSource('../src/app/actions/play.ts', {
-        '@/auth': { auth: async () => ({ user: { id: 'p0' } }) },
+        '@/auth': { auth: async () => ({ user: { id: 'p0', clubId: 'club-1' } }) },
         '@/lib/db': { prisma: {
             playSession: {
                 groupBy: async query => {
@@ -42,9 +42,9 @@ function playActions({ mine = [], week = [], allTime = [], fail = false } = {}) 
                     assert.deepEqual(query.where.kind.in, ['STREAK', 'COORDINATES']);
                     return allTime;
                 },
-                findMany: async () => week,
+                findMany: async query => { assert.deepEqual(query.where.user, { memberships: { some: { clubId: 'club-1' } } }); return week; },
             },
-            user: { findMany: async query => players.filter(player => query.where.id.in.includes(player.id)) },
+            user: { findMany: async query => { assert.equal(query.where.memberships.some.clubId, 'club-1'); return players.filter(player => query.where.id.in.includes(player.id)); } },
         } },
         '@/lib/puzzleLadder': {},
         '@/lib/puzzleQueries': {},

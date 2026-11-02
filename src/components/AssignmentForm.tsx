@@ -2,8 +2,9 @@
 
 import { useState, useTransition } from "react";
 import { useRouter } from "next/navigation";
-import { useTranslations } from "next-intl";
-import { createAssignment, type AssignmentInput } from "@/app/actions/assignments";
+import { useLocale, useTranslations } from "next-intl";
+import { createAssignment, updateAssignment, type AssignmentInput } from "@/app/actions/assignments";
+import { Link } from "@/i18n/navigation";
 import { CURRICULUM } from "@/lib/curriculum";
 
 interface AssignmentFormProps {
@@ -15,27 +16,29 @@ interface AssignmentFormProps {
     // On a student's profile: homework only for that student, optionally pre-filled from a suggestion.
     fixedStudentId?: string;
     initial?: Partial<Pick<AssignmentInput, "kind" | "practiceId" | "tag" | "target" | "note">>;
+    initialData?: AssignmentInput & { id: string };
 }
 
 const DEFAULT_TARGET: Record<AssignmentInput["kind"], number> = { PRACTICE: 5, PUZZLE_THEME: 10, LEVEL: 1 };
 
 const fieldClass = "w-full rounded-lg border border-gray-300 dark:border-gray-600 bg-white dark:bg-gray-900 px-3 py-2 text-sm";
 
-export default function AssignmentForm({ students, practices, tags, defaultDueOn, minDueOn, fixedStudentId, initial }: AssignmentFormProps) {
+export default function AssignmentForm({ students, practices, tags, defaultDueOn, minDueOn, fixedStudentId, initialData, initial = initialData }: AssignmentFormProps) {
     const t = useTranslations("CoachHomework");
     const tCategories = useTranslations("PuzzleCategories");
     const tLevels = useTranslations("Levels");
     const router = useRouter();
+    const locale = useLocale();
     const [pending, startTransition] = useTransition();
     const [error, setError] = useState<string | null>(null);
     const [saved, setSaved] = useState(false);
     const [kind, setKind] = useState<AssignmentInput["kind"]>(initial?.kind ?? "PRACTICE");
-    const [studentId, setStudentId] = useState(fixedStudentId ?? "");
+    const [studentId, setStudentId] = useState(initialData?.studentId ?? fixedStudentId ?? "");
     const [practiceId, setPracticeId] = useState(initial?.practiceId ?? practices[0]?.id ?? "");
     const [tag, setTag] = useState(initial?.kind === "PUZZLE_THEME" && initial.tag ? initial.tag : tags[0] ?? "");
     const [levelId, setLevelId] = useState(initial?.kind === "LEVEL" && initial.tag ? initial.tag : CURRICULUM[0].id);
     const [target, setTarget] = useState(initial?.target ?? DEFAULT_TARGET[initial?.kind ?? "PRACTICE"]);
-    const [dueOn, setDueOn] = useState(defaultDueOn);
+    const [dueOn, setDueOn] = useState(initialData?.dueOn ?? defaultDueOn);
     const [note, setNote] = useState(initial?.note ?? "");
     const chooseKind = (next: AssignmentInput["kind"]) => { setKind(next); setTarget(DEFAULT_TARGET[next]); };
 
@@ -45,7 +48,14 @@ export default function AssignmentForm({ students, practices, tags, defaultDueOn
         setSaved(false);
         startTransition(async () => {
             try {
-                await createAssignment({ studentId: studentId || null, kind, practiceId, tag: kind === "LEVEL" ? levelId : tag, target, dueOn, note });
+                const input = { studentId: studentId || null, kind, practiceId, tag: kind === "LEVEL" ? levelId : tag, target, dueOn, note };
+                if (initialData) {
+                    await updateAssignment(initialData.id, input);
+                    router.push(`/${locale}/coach/assignments`);
+                    router.refresh();
+                    return;
+                }
+                await createAssignment(input);
                 setNote("");
                 setSaved(true);
                 router.refresh();
@@ -57,7 +67,8 @@ export default function AssignmentForm({ students, practices, tags, defaultDueOn
 
     return (
         <form onSubmit={submit} className="bg-white dark:bg-gray-800 shadow rounded-lg p-4 sm:p-6 space-y-4">
-            <h2 className="text-xl font-bold text-gray-900 dark:text-white">{t("newHomework")}</h2>
+            <h2 className="text-xl font-bold text-gray-900 dark:text-white">{t(initialData ? "editHomework" : "newHomework")}</h2>
+            {initialData && <p className="text-sm text-gray-500 dark:text-gray-400">{t("editProgressHint")}</p>}
 
             <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
                 {!fixedStudentId && (
@@ -124,7 +135,7 @@ export default function AssignmentForm({ students, practices, tags, defaultDueOn
 
                 <label className="space-y-1 text-sm font-medium">
                     <span>{t("dueOn")}</span>
-                    <input type="date" min={minDueOn} value={dueOn} onChange={e => setDueOn(e.target.value)} className={fieldClass} required />
+                    <input type="date" min={initialData ? undefined : minDueOn} value={dueOn} onChange={e => setDueOn(e.target.value)} className={fieldClass} required />
                 </label>
 
                 <label className="space-y-1 text-sm font-medium sm:col-span-2">
@@ -133,12 +144,13 @@ export default function AssignmentForm({ students, practices, tags, defaultDueOn
                 </label>
             </div>
 
-            {error && <p className="text-sm text-red-600 dark:text-red-400">{error}</p>}
+            {error && <p role="alert" className="text-sm text-red-600 dark:text-red-400">{error}</p>}
             {saved && <p className="text-sm text-green-700 dark:text-green-400">{t("saved")}</p>}
 
             <button type="submit" disabled={pending} className="px-4 py-2 rounded-lg bg-blue-600 text-white font-medium hover:bg-blue-700 disabled:opacity-50">
-                {pending ? t("saving") : t("assign")}
+                {pending ? t("saving") : t(initialData ? "saveChanges" : "assign")}
             </button>
+            {initialData && <Link href="/coach/assignments" className="ml-4 text-sm text-blue-600 dark:text-blue-400">{t("cancel")}</Link>}
         </form>
     );
 }

@@ -15,9 +15,9 @@ const target = new URL(databaseUrl);
 if (!['127.0.0.1', 'localhost'].includes(target.hostname) || !target.pathname.endsWith('_test')) throw new Error('Challenge persistence tests require a local database ending in _test.');
 const prisma = new PrismaClient({ datasources: { db: { url: databaseUrl } } });
 const prefix = `challenge-test-${randomUUID()}`;
-const ids = Object.fromEntries(['coach', 'a', 'b', 'c', 'practice', 'root', 'leaf', 'puzzle'].map(key => [key, `${prefix}-${key}`]));
+const ids = Object.fromEntries(['coach', 'a', 'b', 'c', 'practice', 'root', 'leaf', 'puzzle', 'club'].map(key => [key, `${prefix}-${key}`]));
 let session;
-const boundaries = { '@/auth': { auth: async () => session }, '@/lib/db': { prisma }, 'next/cache': { revalidatePath() {} } };
+const boundaries = { '@/auth': { auth: async () => session?.user ? { user: { ...session.user, clubs: session.user.clubs ?? [{ id: ids.club, name: 'Test club' }] } } : null }, '@/lib/db': { prisma }, 'next/cache': { revalidatePath() {} } };
 const cache = new Map();
 function loadSource(file) {
     const base = path.isAbsolute(file) ? file : path.resolve(__dirname, file);
@@ -39,13 +39,15 @@ const input = { ...definition, name: prefix, scoring: 'TOTAL', teams: [
 ] };
 let challengeId;
 before(async () => {
-    await prisma.user.createMany({ data: ['coach', 'a', 'b', 'c'].map(key => ({ id: ids[key], name: key === 'coach' ? 'Test Coach' : { a: 'Anna', b: 'Boris', c: 'Cleo' }[key], email: `${key}-${prefix}@example.invalid`, lichessId: `${prefix}-${key}`, role: key === 'coach' ? 'COACH' : 'STUDENT', isNameSet: true, ratingPuzzle: 1200 })) });
+    await prisma.club.create({ data: { id: ids.club, name: prefix, joinCode: `T${String(Date.now()).slice(-7)}` } });
+    await prisma.user.createMany({ data: ['coach', 'a', 'b', 'c'].map(key => ({ id: ids[key], clubId: ids.club, name: key === 'coach' ? 'Test Coach' : { a: 'Anna', b: 'Boris', c: 'Cleo' }[key], email: `${key}-${prefix}@example.invalid`, lichessId: `${prefix}-${key}`, role: key === 'coach' ? 'COACH' : 'STUDENT', isNameSet: true, ratingPuzzle: 1200 })) });
+    await prisma.clubMembership.createMany({ data: ['coach', 'a', 'b', 'c'].map(key => ({ userId: ids[key], clubId: ids.club })) });
     await prisma.puzzle.create({ data: { id: ids.puzzle, name: prefix, fen: '7k/8/5KQ1/8/8/8/8/8 w - - 0 1', solution: 'g6g7', tags: ['fork'], createdBy: ids.coach } });
     await prisma.puzzleAttempt.createMany({ data: [[ids.a, true, 10], [ids.a, true, 12], [ids.b, false, 0], [ids.b, true, 4], [ids.c, true, 8]].map(([userId, success, challengePoints]) => ({ userId, success, challengePoints, puzzleId: ids.puzzle, createdAt: date(today) })) });
     await prisma.practice.create({ data: { id: ids.practice, name: 'Italian game', createdBy: ids.coach, nodes: { create: [{ id: ids.root, fen: 'rnbqkbnr/pppppppp/8/8/8/8/PPPPPPPP/RNBQKBNR w KQkq - 0 1' }, { id: ids.leaf, fen: 'rnbqkbnr/pppppppp/8/8/4P3/8/PPPP1PPP/RNBQKBNR b KQkq - 0 1', move: 'e2e4', parentId: ids.root }] } } });
     await prisma.practiceAttempt.createMany({ data: [-6, -3, 0].map(offset => ({ userId: ids.a, practiceId: ids.practice, nodeId: ids.leaf, status: 'PERFECT', createdAt: date(addDays(today, offset)) })) });
 });
-beforeEach(() => { session = { user: { id: ids.coach, role: 'COACH' } }; });
+beforeEach(() => { session = { user: { id: ids.coach, role: 'COACH', clubId: ids.club } }; });
 after(async () => {
     if (process.env.CHALLENGE_KEEP_TEST_DATA !== '1') {
         await prisma.teamChallenge.deleteMany({ where: { createdBy: ids.coach } });
@@ -54,6 +56,7 @@ after(async () => {
         await prisma.puzzle.deleteMany({ where: { id: ids.puzzle } });
         await prisma.practice.deleteMany({ where: { id: ids.practice } });
         await prisma.user.deleteMany({ where: { id: { in: ['coach', 'a', 'b', 'c'].map(key => ids[key]) } } });
+        await prisma.club.deleteMany({ where: { id: ids.club } });
     } else console.log(`Browser fixtures retained: coach email coach-${prefix}@example.invalid; student email a-${prefix}@example.invalid`);
     await prisma.$disconnect();
 });
@@ -125,7 +128,7 @@ test('club goal editing preserves manual progress and applies the new target and
 });
 
 test('students receive their own contribution while individual peer values stay private', async () => {
-    session = { user: { id: ids.a, role: 'STUDENT' } };
+    session = { user: { id: ids.a, role: 'STUDENT', clubId: ids.club } };
     const view = (await actions.getClubChallenges()).challenges.find(item => item.id === challengeId);
     assert.equal(view.myValue, 1); assert(view.myTeamId);
     assert(view.teams.flatMap(team => team.members).every(member => member.value === null));
@@ -133,7 +136,7 @@ test('students receive their own contribution while individual peer values stay 
 
 test('student and anonymous sessions cannot use any management action or edit loader', async () => {
     const countBefore = await prisma.teamChallenge.count();
-    for (const user of [null, { user: { id: ids.a, role: 'STUDENT' } }]) {
+    for (const user of [null, { user: { id: ids.a, role: 'STUDENT', clubId: ids.club } }]) {
         session = user;
         for (const action of [
             () => actions.saveClubTeam({ name: 'No', color: 'red', memberIds: [ids.a] }),

@@ -56,6 +56,7 @@ export async function recordFinishedRace(raceId: string) {
 export async function getRaceView(code: string, userId: string): Promise<RaceView | null> {
     const race = await findRace(code);
     if (!race) return null;
+    if (!race.clubId || !(await prisma.clubMembership.findUnique({ where: { userId_clubId: { userId, clubId: race.clubId } }, select: { userId: true } }))) return null;
     const now = new Date();
     const phase = racePhase(race, now);
     if (phase === "finished" && !race.recorded) await recordFinishedRace(race.id);

@@ -3,6 +3,7 @@ import { PrismaAdapter } from "@auth/prisma-adapter"
 import type { Adapter } from "next-auth/adapters"
 import { prisma } from "./lib/db"
 import { AVATARS } from "./lib/avatars";
+import { activeClubId } from "./lib/clubScope";
 const NEXTAUTH_URL = process.env.NEXTAUTH_URL;
 const NEXTAUTH_SECRET = process.env.NEXTAUTH_SECRET || process.env.AUTH_SECRET;
 const LICHESS_CLIENT_ID = process.env.LICHESS_CLIENT_ID || "chess-study-app";
@@ -77,6 +78,12 @@ export const { handlers, auth, signIn, signOut } = NextAuth({
         async session({ session, user }) {
             if (session.user && user) {
                 session.user.role = user.role || "STUDENT";
+                const memberships = await prisma.clubMembership.findMany({
+                    where: { userId: user.id }, select: { club: { select: { id: true, name: true } } },
+                    orderBy: { club: { name: "asc" } },
+                });
+                session.user.clubs = memberships.map(membership => membership.club);
+                session.user.clubId = activeClubId(user.clubId, session.user.clubs);
                 session.user.lichessId = user.lichessId || null;
                 session.user.ratingPuzzle = user.ratingPuzzle || null;
                 session.user.isNameSet = user.isNameSet || false;

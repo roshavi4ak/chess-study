@@ -5,6 +5,8 @@ declare module "next-auth" {
     interface Session {
         user: {
             role: Role
+            clubId: string | null
+            clubs: { id: string; name: string }[]
             lichessId: string | null
             ratingPuzzle: number | null
             isNameSet: boolean
@@ -13,6 +15,7 @@ declare module "next-auth" {
 
     interface User {
         role: Role
+        clubId?: string | null
         lichessId: string | null
         isNameSet: boolean
         ratingPuzzle?: number | null

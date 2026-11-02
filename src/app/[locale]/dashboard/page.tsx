@@ -11,6 +11,7 @@ import CardsSummary from "@/components/CardsSummary";
 import LevelSummary from "@/components/LevelSummary";
 import LeagueSummary from "@/components/LeagueSummary";
 import ClubChallengeSummary from "@/components/ClubChallengeSummary";
+import JoinClubCard from "@/components/JoinClubCard";
 import { Link } from "@/i18n/navigation";
 
 export default function Dashboard() {
@@ -61,6 +62,7 @@ export default function Dashboard() {
                 </div>
 
                 <div className="mt-8 max-w-2xl space-y-4">
+                    {session.user.role === "STUDENT" && <JoinClubCard />}
                     <DailyMission />
                     <LevelSummary />
                     <ClubChallengeSummary />

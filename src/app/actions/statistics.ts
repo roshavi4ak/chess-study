@@ -1,7 +1,10 @@
 "use server";
 
+import { auth } from "@/auth";
 import { prisma } from "@/lib/db";
 import { getLeaderboardWeek } from "@/lib/leaderboardWeeks";
+import { clubStudentsWhere } from "@/lib/clubScope";
+import type { Prisma } from "@prisma/client";
 
 export interface WeeklyWinner {
   id: string;
@@ -19,12 +22,17 @@ export interface AllTimeWinner {
   image: string | null;
 }
 
-async function puzzleWinnersForWeek(start: Date, end: Date, take: number) {
+// Winners are picked among the children of the viewer's club only.
+async function viewerClubStudents(): Promise<Prisma.UserWhereInput> {
+  return clubStudentsWhere((await auth())?.user?.clubId);
+}
+
+async function puzzleWinnersForWeek(start: Date, end: Date, take: number, students: Prisma.UserWhereInput) {
   const rows = await prisma.puzzleAttempt.groupBy({
     by: ['userId', 'success'],
     where: {
       createdAt: { gte: start, lt: end },
-      user: { role: 'STUDENT' }
+      user: students
     },
     _sum: { points: true, challengePoints: true },
     _count: { challengePoints: true }
@@ -37,7 +45,7 @@ async function puzzleWinnersForWeek(start: Date, end: Date, take: number) {
     // behavior, so introducing challenge points does not rewrite past winners.
     const legacy = await prisma.puzzleAttempt.groupBy({
       by: ['userId'],
-      where: { createdAt: { gte: start, lt: end }, success: true, user: { role: 'STUDENT' } },
+      where: { createdAt: { gte: start, lt: end }, success: true, user: students },
       _sum: { points: true },
       orderBy: { _sum: { points: 'desc' } },
       take
@@ -54,9 +62,10 @@ async function puzzleWinnersForWeek(start: Date, end: Date, take: number) {
 
 export async function getWeeklyStatistics() {
   const { startDate, endDate, dateRange } = getLeaderboardWeek(new Date(), 1);
+  const students = await viewerClubStudents();
 
   // Get top 3 weekly puzzle winners
-  const puzzlePointsResult = await puzzleWinnersForWeek(startDate, endDate, 3);
+  const puzzlePointsResult = await puzzleWinnersForWeek(startDate, endDate, 3, students);
 
   const puzzleWinners: WeeklyWinner[] = [];
   for (const result of puzzlePointsResult) {
@@ -86,9 +95,7 @@ export async function getWeeklyStatistics() {
         gte: startDate,
         lt: endDate
       },
-      user: {
-        role: 'STUDENT'
-      }
+      user: students
     },
     _count: {
       userId: true
@@ -133,6 +140,7 @@ export async function getAllTimeWinners() {
   // Only counts COMPLETED weeks (excludes current/ongoing week)
   
   const startDate = new Date('2026-01-19');
+  const students = await viewerClubStudents();
   const today = new Date();
   
   // Calculate the start of the current week (Monday)
@@ -160,7 +168,7 @@ export async function getAllTimeWinners() {
   // For each week, find the top 1 puzzle winner and top 1 practice winner
   for (const week of weeks) {
     // Get top 1 puzzle winner for this week
-    const puzzleWinners = await puzzleWinnersForWeek(week.start, week.end, 1);
+    const puzzleWinners = await puzzleWinnersForWeek(week.start, week.end, 1, students);
     
     // Get top 1 practice winner for this week
     const practiceWinners = await prisma.practiceLineProgress.groupBy({
@@ -168,7 +176,7 @@ export async function getAllTimeWinners() {
       where: {
         status: 'PERFECT',
         lastAttemptAt: { gte: week.start, lt: week.end },
-        user: { role: 'STUDENT' }
+        user: students
       },
       _count: { userId: true },
       orderBy: { _count: { userId: 'desc' } },

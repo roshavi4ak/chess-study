@@ -15,14 +15,15 @@ export interface DashboardActivity {
     createdAt: Date;
 }
 
-export async function loadDashboardTeams(): Promise<DashboardTeam[]> {
+export async function loadDashboardTeams(clubId: string): Promise<DashboardTeam[]> {
     const [saved, challenges] = await Promise.all([
-        prisma.clubTeam.findMany({ select: { id: true, name: true, members: { select: { userId: true } } }, orderBy: { name: "asc" } }).catch((error: unknown) => {
+        prisma.clubTeam.findMany({ where: { clubs: { some: { clubId } } }, select: { id: true, name: true, members: { select: { userId: true } } }, orderBy: { name: "asc" } }).catch((error: unknown) => {
             // Older installations may have challenge teams before reusable rosters are installed.
             if (error instanceof Prisma.PrismaClientKnownRequestError && error.code === "P2021") return [];
             throw error;
         }),
         prisma.challengeTeam.findMany({
+            where: { challenge: { clubs: { some: { clubId } } } },
             select: { id: true, name: true, members: { select: { userId: true } }, challenge: { select: { name: true } } },
             orderBy: [{ challenge: { createdAt: "desc" } }, { order: "asc" }],
         }),

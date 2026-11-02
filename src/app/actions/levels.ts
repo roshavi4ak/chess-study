@@ -7,6 +7,7 @@ import { CURRICULUM, KING_LEVEL, TEST_PUZZLES, findCurriculumLevel, levelKey, te
 import { loadLevel, type MyLevel } from "@/lib/levelProgress";
 import { loadLevelExercises } from "@/lib/puzzleQueries";
 import { beginnerExercises, randomHangingExercises, type LevelExercise } from "@/lib/levelExercises";
+import { requireCoachOf } from "@/lib/clubAccess";
 import { validateExerciseReviews, type ExerciseReview } from "@/lib/attemptMoves";
 
 export type { MyLevel };
@@ -71,8 +72,7 @@ export async function submitLevelTest(levelId: string, correct: number, reviews?
 
 // Coach: place a child at a level (earlier levels count as passed). null = start from the beginning.
 export async function setStartLevel(studentId: string, levelId: string | null) {
-    const session = await auth();
-    if (session?.user?.role !== "COACH") throw new Error("Unauthorized");
+    await requireCoachOf(studentId);
     if (levelId !== null && !CURRICULUM.some(entry => entry.id === levelId)) throw new Error("Unknown level");
     await prisma.user.update({ where: { id: studentId }, data: { startLevel: levelId } });
     revalidatePath("/[locale]/coach/dashboard", "page");

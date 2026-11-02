@@ -1,16 +1,20 @@
 "use server";
 
+import { auth } from "@/auth";
 import { prisma } from "@/lib/db";
+import { clubStudentsWhere } from "@/lib/clubScope";
 import { getExcludedLichessIds } from "@/lib/leaderboardExclusions";
 import { getLeaderboardWeek } from "@/lib/leaderboardWeeks";
 
 export async function getLeaderboardData() {
     const { startDate: weekStart, endDate: weekEnd } = getLeaderboardWeek();
+    // Children are only ranked against the other children of their own club.
+    const clubId = (await auth())?.user?.clubId;
 
-    // Get all students
+    // Get all students of the club
     const allStudents = await prisma.user.findMany({
         where: {
-            role: "STUDENT",
+            ...clubStudentsWhere(clubId),
             lichessId: {
                 notIn: await getExcludedLichessIds(),
             }

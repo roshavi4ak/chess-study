@@ -2,6 +2,7 @@
 
 import { auth } from "@/auth";
 import { prisma } from "@/lib/db";
+import { getExcludedLichessIds } from "@/lib/leaderboardExclusions";
 
 export interface AvailableUser {
     id: string;
@@ -12,14 +13,16 @@ export interface AvailableUser {
 
 export async function getAvailableUsers(): Promise<AvailableUser[]> {
     const session = await auth();
-    if (!session?.user?.id) return [];
+    // Children only see opponents from their own club.
+    if (!session?.user?.id || !session.user.clubId) return [];
 
     try {
         const users = await prisma.user.findMany({
             where: {
+                memberships: { some: { clubId: session.user.clubId } },
                 lichessId: {
                     not: null,
-                    notIn: ["mi666ka", "petar1976"],
+                    notIn: await getExcludedLichessIds(),
                 },
                 id: {
                     not: session.user.id,

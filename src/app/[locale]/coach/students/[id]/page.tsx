@@ -1,4 +1,4 @@
-import { auth } from "@/auth";
+import { getCoachContext } from "@/lib/clubAccess";
 import { notFound, redirect } from "next/navigation";
 import Image from "next/image";
 import { getLocale, getTranslations } from "next-intl/server";
@@ -78,11 +78,11 @@ function ActivityGrid({ activity, label }: { activity: StudentProfile["activity"
 
 export default async function StudentProfilePage({ params }: { params: Promise<{ id: string }> }) {
     const { id } = await params;
-    const session = await auth();
-    if (session?.user?.role !== "COACH") redirect("/dashboard");
+    const coach = await getCoachContext();
+    if (!coach) redirect("/dashboard");
 
     const [profile, options, t, tLevels, tCategories, tHomework, tLeagues, tCoach, locale] = await Promise.all([
-        loadStudentProfile(id),
+        loadStudentProfile(id, coach.clubId),
         getAssignmentOptions(),
         getTranslations("StudentProfile"),
         getTranslations("Levels"),
@@ -95,7 +95,7 @@ export default async function StudentProfilePage({ params }: { params: Promise<{
     if (!profile) notFound();
 
     const { student, summary, level, totals } = profile;
-    const coachId = session.user.id!;
+    const { coachId } = coach;
     const dayFormat = new Intl.DateTimeFormat(locale, { day: "numeric", month: "short", year: "numeric", timeZone: "UTC" });
     const formatDay = (day: string) => dayFormat.format(new Date(`${day}T00:00:00Z`));
     const dateTime = new Intl.DateTimeFormat(locale, { day: "numeric", month: "short", hour: "2-digit", minute: "2-digit", timeZone: "Europe/Sofia" });
@@ -228,7 +228,10 @@ export default async function StudentProfilePage({ params }: { params: Promise<{
                                         </p>
                                         {item.note && <p className="text-sm italic text-gray-600 dark:text-gray-300">“{item.note}”</p>}
                                     </div>
-                                    {item.coachId === coachId && <DeleteAssignmentButton id={item.id} />}
+                                    {item.coachId === coachId && <div className="flex items-start gap-2 shrink-0">
+                                        <Link href={`/coach/assignments/${item.id}/edit`} className="p-2 text-sm text-blue-600 dark:text-blue-400 hover:underline">{tHomework("edit")}</Link>
+                                        <DeleteAssignmentButton id={item.id} />
+                                    </div>}
                                 </div>
                             ))}
                         </div>
@@ -239,6 +242,7 @@ export default async function StudentProfilePage({ params }: { params: Promise<{
                                     {pastHomework.map(item => (
                                         <li key={item.id} className={item.complete ? "text-green-700 dark:text-green-400" : "text-red-700 dark:text-red-400"}>
                                             {item.complete ? "✓" : "✗"} {homeworkText(item)} — {item.done}/{item.target} · {formatDay(item.dueOn)}
+                                            {item.coachId === coachId && <Link href={`/coach/assignments/${item.id}/edit`} className="ml-3 text-blue-600 dark:text-blue-400 hover:underline">{tHomework("edit")}</Link>}
                                         </li>
                                     ))}
                                 </ul>

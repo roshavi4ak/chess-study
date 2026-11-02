@@ -49,6 +49,7 @@ async function checkStatistics() {
     };
     const { getWeeklyStatistics } = loadSource('../src/app/actions/statistics.ts', {
         '@/lib/db': { prisma }, '@/lib/leaderboardWeeks': weekModule,
+        '@/auth': { auth: async () => ({ user: { id: 'viewer', clubId: 'club-1' } }) }, '@/lib/clubScope': loadSource('../src/lib/clubScope.ts'),
     });
     const RealDate = Date;
     const fixedNow = '2026-10-13T04:00:00Z';
@@ -64,7 +65,8 @@ async function checkStatistics() {
         const range = query.where.createdAt || query.where.lastAttemptAt;
         assert.equal(range.gte.toISOString(), '2026-10-04T21:00:00.000Z');
         assert.equal(range.lt.toISOString(), '2026-10-11T21:00:00.000Z');
-        assert.equal(query.where.user.role, 'STUDENT');
+        // Winners come only from the viewer's own club.
+        assert.deepEqual(query.where.user, { role: 'STUDENT', memberships: { some: { clubId: 'club-1' } } });
         if (query.where.lastAttemptAt || query.by.length === 1) assert.equal(query.take, 3);
         else {
             assert.deepEqual(query.by, ['userId', 'success']);

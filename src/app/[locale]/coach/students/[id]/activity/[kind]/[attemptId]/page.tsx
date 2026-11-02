@@ -2,16 +2,18 @@ import { Chess } from "chess.js";
 import { notFound, redirect } from "next/navigation";
 import { getTranslations, getLocale } from "next-intl/server";
 import { prisma } from "@/lib/db";
-import { loadPuzzleMistakes, getReviewCoach } from "@/lib/attemptReview";
+import { getCoachContext } from "@/lib/clubAccess";
+import { clubStudentsWhere } from "@/lib/clubScope";
+import { loadPuzzleMistakes } from "@/lib/attemptReview";
 import { readMoveErrors, validateExerciseReviews } from "@/lib/attemptMoves";
 import { Link } from "@/i18n/navigation";
 import AttemptReview from "@/components/AttemptReview";
 
 export default async function ActivityReviewPage({ params }: { params: Promise<{ id: string; kind: string; attemptId: string }> }) {
     const { id, kind, attemptId } = await params;
-    const coach = await getReviewCoach();
+    const coach = await getCoachContext();
     if (!coach) redirect("/dashboard");
-    const student = await prisma.user.findFirst({ where: { id, role: "STUDENT" }, select: { name: true } });
+    const student = await prisma.user.findFirst({ where: { id, ...clubStudentsWhere(coach.clubId) }, select: { name: true } });
     if (!student) notFound();
     const t = await getTranslations("AttemptReview");
     const locale = await getLocale();
@@ -22,7 +24,7 @@ export default async function ActivityReviewPage({ params }: { params: Promise<{
         const attempt = await prisma.puzzleAttempt.findFirst({ where: { id: attemptId, userId: id }, include: { puzzle: true } });
         if (!attempt) notFound();
         const { puzzle } = attempt;
-        const attempts = await loadPuzzleMistakes(puzzle.id);
+        const attempts = await loadPuzzleMistakes(puzzle.id, coach.clubId);
         if (!attempts.some(row => row.id === attempt.id)) attempts.unshift({ id: attempt.id, student: studentName, at: attempt.createdAt.toISOString(), success: attempt.success,
             errors: attempt.moveErrors === null ? null : readMoveErrors(attempt.moveErrors) });
         const focusIndex = attempts.findIndex(row => row.id === attempt.id);

@@ -3,6 +3,7 @@ import { prisma } from "@/lib/db";
 import { getAssignmentProgress, type AssignmentProgress } from "@/lib/assignments";
 import { isCompletion, isSkillTag, type PlaySessionRecord, type PracticeAttemptRecord, type PracticeInfo, type PuzzleAttemptRecord } from "@/lib/dailyMission";
 import { CURRICULUM } from "@/lib/curriculum";
+import { clubStudentsWhere } from "@/lib/clubScope";
 import { loadLevel, type MyLevel } from "@/lib/levelProgress";
 import { toAssignmentRecord } from "@/lib/progressHistory";
 import { addDays, getLineReviewState, isDue, isLineMastered, sofiaDay } from "@/lib/reviewSchedule";
@@ -164,10 +165,10 @@ function lineMoves(path: { fen: string; move: string | null }[]): string {
     return parts.join(" ");
 }
 
-// Only student accounts can be opened through the coach review.
-export async function loadStudentProfile(studentId: string): Promise<StudentProfile | null> {
+// Null unless the child is a student of the given club, so a coach never sees another club's children.
+export async function loadStudentProfile(studentId: string, clubId: string): Promise<StudentProfile | null> {
     const user = await prisma.user.findFirst({
-        where: { id: studentId, role: "STUDENT" },
+        where: { id: studentId, ...clubStudentsWhere(clubId) },
         select: {
             id: true, name: true, image: true, lichessId: true, startLevel: true,
             ratingPuzzle: true, ratingBullet: true, ratingBlitz: true, ratingRapid: true, ratingClassical: true,
@@ -200,7 +201,7 @@ export async function loadStudentProfile(studentId: string): Promise<StudentProf
         }),
         prisma.gameRecord.findMany({ where: { userId: studentId }, orderBy: { playedAt: "desc" }, take: 50 }),
         prisma.assignment.findMany({
-            where: { OR: [{ studentId }, { studentId: null }] },
+            where: { clubId, OR: [{ studentId }, { studentId: null }] },
             include: { practice: { select: { name: true } }, coach: { select: { name: true } } },
             orderBy: [{ dueOn: "desc" }, { createdAt: "desc" }],
         }).catch(() => []),

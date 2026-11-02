@@ -92,16 +92,19 @@ test('full-history SQL binds names, membership and dates rather than interpolati
 
 test('team choices distinguish saved rosters and challenge snapshots and tolerate only a missing optional roster table', async () => {
     const { Prisma } = require('@prisma/client');
-    dbMock.clubTeam = { findMany: async () => [{ id: '1', name: 'Blue', members: [{ userId: 'one' }] }] };
-    dbMock.challengeTeam = { findMany: async () => [{ id: '1', name: 'Blue', members: [{ userId: 'two' }], challenge: { name: 'October Cup' } }] };
-    assert.deepEqual(await loadDashboardTeams(), [
+    const wheres = [];
+    dbMock.clubTeam = { findMany: async ({ where }) => { wheres.push(where); return [{ id: '1', name: 'Blue', members: [{ userId: 'one' }] }]; } };
+    dbMock.challengeTeam = { findMany: async ({ where }) => { wheres.push(where); return [{ id: '1', name: 'Blue', members: [{ userId: 'two' }], challenge: { name: 'October Cup' } }]; } };
+    assert.deepEqual(await loadDashboardTeams('club-1'), [
         { id: 'club:1', name: 'Blue', memberIds: ['one'] },
         { id: 'challenge:1', name: 'Blue · October Cup', memberIds: ['two'] },
     ]);
+    // Only the coach's own club's rosters and challenges are offered.
+    assert.deepEqual(wheres, [{ clubs: { some: { clubId: 'club-1' } } }, { challenge: { clubs: { some: { clubId: 'club-1' } } } }]);
     dbMock.clubTeam.findMany = async () => { throw new Prisma.PrismaClientKnownRequestError('missing optional roster', { code: 'P2021', clientVersion: 'test' }); };
-    assert.equal((await loadDashboardTeams()).length, 1);
+    assert.equal((await loadDashboardTeams('club-1')).length, 1);
     dbMock.clubTeam.findMany = async () => { throw new Error('connection failed'); };
-    await assert.rejects(loadDashboardTeams(), /connection failed/);
+    await assert.rejects(loadDashboardTeams('club-1'), /connection failed/);
 });
 
 for (const locale of ['en', 'bg']) test(`${locale}: filters navigate immediately, reset pagination and preserve combined selections`, async () => {

@@ -4,6 +4,7 @@ import { getExcludedLichessIds } from "@/lib/leaderboardExclusions";
 import { loadProgressHistory, type ProgressHistory } from "@/lib/progressHistory";
 import { addDays, sofiaDay, weekDays } from "@/lib/reviewSchedule";
 import { ACTIVE_WINDOW_DAYS, formGroups, nextTier, rankGroup, type LeagueTierName } from "@/lib/leagues";
+import { clubStudentsWhere } from "@/lib/clubScope";
 
 export interface LeagueRow {
     id: string;
@@ -32,13 +33,12 @@ function pointsFor(userId: string, history: ProgressHistory, sunday: string) {
     }).effortPoints;
 }
 
-async function weekGroups(monday: string) {
+// Children only compete with the children of their own club.
+async function weekGroups(monday: string, clubId: string | null) {
     const sunday = addDays(monday, 6);
     const excluded = await getExcludedLichessIds();
-    const [students, memberships] = await Promise.all([
-        prisma.user.findMany({ where: { role: "STUDENT", lichessId: { notIn: excluded } }, select: { id: true, name: true, image: true } }),
-        prisma.leagueMembership.findMany(),
-    ]);
+    const students = await prisma.user.findMany({ where: { ...clubStudentsWhere(clubId), lichessId: { notIn: excluded } }, select: { id: true, name: true, image: true } });
+    const memberships = await prisma.leagueMembership.findMany({ where: { userId: { in: students.map(student => student.id) } } });
     const tiers = new Map(memberships.map(row => [row.userId, row.tier as LeagueTierName]));
     // Enough puzzle history for the activity window before the week.
     const since = new Date(`${addDays(monday, -ACTIVE_WINDOW_DAYS - 1)}T00:00:00Z`);
@@ -71,8 +71,10 @@ export async function processLastWeek(now = new Date()) {
         return;
     }
     try {
-        const groups = await weekGroups(lastMonday);
-        const promoted = groups.flatMap(group => group.rows.filter(row => row.promotes).map(row => ({ id: row.id, tier: nextTier(group.tier) })));
+        const clubs = await prisma.club.findMany({ select: { id: true } });
+        const groups = (await Promise.all(clubs.map(club => weekGroups(lastMonday, club.id)))).flat();
+        // A child's tier is part of their shared progress: promote once even when they win in two clubs.
+        const promoted = [...new Map(groups.flatMap(group => group.rows.filter(row => row.promotes).map(row => [row.id, { id: row.id, tier: nextTier(group.tier) }] as const))).values()];
         for (const { id, tier } of promoted) {
             await prisma.leagueMembership.upsert({ where: { userId: id }, update: { tier }, create: { userId: id, tier } });
         }
@@ -84,8 +86,8 @@ export async function processLastWeek(now = new Date()) {
     }
 }
 
-export async function currentLeagueGroups(now = new Date()): Promise<{ monday: string; sunday: string; groups: LeagueGroup[] }> {
+export async function currentLeagueGroups(clubId: string | null, now = new Date()): Promise<{ monday: string; sunday: string; groups: LeagueGroup[] }> {
     await processLastWeek(now);
     const monday = weekDays(sofiaDay(now))[0];
-    return { monday, sunday: addDays(monday, 6), groups: await weekGroups(monday) };
+    return { monday, sunday: addDays(monday, 6), groups: await weekGroups(monday, clubId) };
 }

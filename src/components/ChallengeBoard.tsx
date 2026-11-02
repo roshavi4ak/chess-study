@@ -8,6 +8,7 @@ import { Link } from "@/i18n/navigation";
 import { goalActivityHref, type GoalDefinition } from "@/lib/clubGoals";
 import { addClubGoalBonus, addTeamBonus, deleteChallenge, deleteClubGoal, moveChallengeMember, type ChallengeView, type ClubGoalView } from "@/app/actions/clubGoals";
 import { teamStyle } from "@/components/TeamBadge";
+import { ClubScopeLabels } from "./ClubScopePicker";
 
 function usePeriodText() {
     const t = useTranslations("Teams");
@@ -87,7 +88,8 @@ export function ChallengeCard({ challenge, isCoach, big = false, students = [] }
     const measureText = useMeasureText();
     const { pending, error, run } = useCoachAction();
     const best = Math.max(1, ...challenge.teams.map(team => team.score));
-    const unassigned = students.filter(student => !challenge.teams.some(team => team.memberIds.includes(student.id)));
+    const canManage = isCoach && challenge.canManage !== false;
+    const unassigned = students.filter(student => (!challenge.eligibleStudentIds || challenge.eligibleStudentIds.includes(student.id)) && !challenge.teams.some(team => team.memberIds.includes(student.id)));
     const winners = challenge.phase === "finished" && challenge.teams[0]?.score > 0 ? challenge.teams.filter(team => team.rank === 1) : [];
 
     return (
@@ -95,10 +97,11 @@ export function ChallengeCard({ challenge, isCoach, big = false, students = [] }
             <div className="flex flex-wrap items-start justify-between gap-2">
                 <div>
                     <h3 className={`${big ? "text-2xl" : "text-xl"} font-bold text-gray-900 dark:text-white`}>🏆 {challenge.name}</h3>
+                    <ClubScopeLabels clubs={challenge.clubs} />
                     <p className="text-sm text-gray-600 dark:text-gray-300">{measureText(challenge)} · {t(`scoring_${challenge.scoring}`)}</p>
                     <p className="text-sm text-gray-500 dark:text-gray-400">{periodText(challenge)}</p>
                 </div>
-                {isCoach && (
+                {canManage && (
                     <div className="flex flex-wrap items-center gap-2">
                     <Link href={`/coach/teams/challenges/${challenge.id}/edit`} className="inline-flex items-center gap-1 px-2 py-1 rounded text-sm text-blue-700 dark:text-blue-300 hover:bg-blue-50 dark:hover:bg-blue-900/30">
                         <Pencil className="h-4 w-4" /> {t("edit")}
@@ -145,7 +148,7 @@ export function ChallengeCard({ challenge, isCoach, big = false, students = [] }
                                             <li key={member.id} className="space-y-1">
                                                 <div className="flex items-center justify-between gap-2 text-sm">
                                                     <span className="min-w-0 break-words">{member.name ?? "?"}</span>
-                                                    <span className="font-bold tabular-nums">{member.value ?? 0}</span>
+                                                    <span className="font-bold tabular-nums">{member.value ?? "—"}</span>
                                                 </div>
                                                 <div className="h-1.5 rounded-full bg-white/70 dark:bg-black/20 overflow-hidden" aria-hidden="true">
                                                     <div className={`h-full ${style.bar}`} style={{ width: `${team.earned > 0 ? ((member.value ?? 0) / team.earned) * 100 : 0}%` }} />
@@ -158,7 +161,7 @@ export function ChallengeCard({ challenge, isCoach, big = false, students = [] }
                                     {challenge.metric === "MANUAL" && <p className="text-xs text-gray-600 dark:text-gray-300">{t("manualTeamOnly")}</p>}
                                 </div>
                             )}
-                            {isCoach && (
+                            {canManage && (
                                 <details className="text-sm">
                                     <summary className="cursor-pointer text-gray-700 dark:text-gray-200">{t("manageTeam")}</summary>
                                     <div className="mt-2 space-y-2">
@@ -210,15 +213,17 @@ export function ClubGoalCard({ goal, isCoach, big = false }: { goal: ClubGoalVie
     const periodText = usePeriodText();
     const measureText = useMeasureText();
     const { pending, error, run } = useCoachAction();
+    const canManage = isCoach && goal.canManage !== false;
     return (
         <section className="bg-white dark:bg-gray-800 rounded-2xl shadow p-4 sm:p-5 space-y-3">
             <div className="flex flex-wrap items-start justify-between gap-2">
                 <div>
                     <h3 className={`${big ? "text-2xl" : "text-xl"} font-bold text-gray-900 dark:text-white`}>🎯 {goal.title}</h3>
+                    <ClubScopeLabels clubs={goal.clubs} />
                     <p className="text-sm text-gray-600 dark:text-gray-300">{measureText(goal)}</p>
                     <p className="text-sm text-gray-500 dark:text-gray-400">{periodText(goal)}</p>
                 </div>
-                {isCoach && (
+                {canManage && (
                     <div className="flex flex-wrap items-center gap-2">
                     <Link href={`/coach/teams/goals/${goal.id}/edit`} className="inline-flex items-center gap-1 px-2 py-1 rounded text-sm text-blue-700 dark:text-blue-300 hover:bg-blue-50 dark:hover:bg-blue-900/30">
                         <Pencil className="h-4 w-4" /> {t("edit")}
@@ -242,7 +247,7 @@ export function ClubGoalCard({ goal, isCoach, big = false }: { goal: ClubGoalVie
             {goal.myValue !== null && goal.phase !== "upcoming" && goal.metric !== "MANUAL" && (
                 <p className="text-sm font-medium text-gray-700 dark:text-gray-200">⭐ {t("yourShare", { value: goal.myValue })}</p>
             )}
-            {isCoach && (
+            {canManage && (
                 <div className="flex flex-wrap items-center gap-2 text-sm">
                     <span>{t("handProgress")}</span>
                     <BonusButtons disabled={pending} onAdd={delta => run(() => addClubGoalBonus(goal.id, delta))} />

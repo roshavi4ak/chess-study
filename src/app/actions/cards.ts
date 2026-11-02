@@ -36,7 +36,7 @@ export async function getMyCards(): Promise<CardCollection | null> {
         countMyTournaments(),
         prisma.practice.findMany({ select: { id: true, name: true, nodes: { select: { id: true, parentId: true } } } }),
         prisma.teamChallenge.findMany({ where: { members: { some: { userId } } }, select: goalFields }).catch(error => { console.error("[Cards] Could not load team challenges:", error); return []; }),
-        session.user.role === "STUDENT" ? prisma.clubGoal.findMany({ select: goalFields }).catch(error => { console.error("[Cards] Could not load club goals:", error); return []; }) : [],
+        session.user.role === "STUDENT" && session.user.clubId ? prisma.clubGoal.findMany({ where: { clubs: { some: { clubId: session.user.clubId } } }, select: goalFields }).catch(error => { console.error("[Cards] Could not load club goals:", error); return []; }) : [],
     ]);
 
     // Include every available practice, not just the ones already played by this child.

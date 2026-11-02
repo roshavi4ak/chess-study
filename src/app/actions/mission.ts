@@ -10,11 +10,12 @@ import { loadPuzzleReviews } from "@/lib/puzzleReviewService";
 
 export type MissionView = DailyMission & { homework: AssignmentProgress[]; puzzleReview: { target: number; done: number } };
 
-async function loadMission(userId: string): Promise<MissionView> {
+async function loadMission(userId: string, clubId: string | null): Promise<MissionView> {
     const now = new Date();
     const today = sofiaDay(now);
-    const assignmentRows = await prisma.assignment.findMany({
-        where: { OR: [{ studentId: userId }, { studentId: null }], dueOn: { gte: new Date(`${today}T00:00:00Z`) } },
+    // Only homework from the child's current club; a child without a club has none.
+    const assignmentRows = !clubId ? [] : await prisma.assignment.findMany({
+        where: { clubId, OR: [{ studentId: userId }, { studentId: null }], dueOn: { gte: new Date(`${today}T00:00:00Z`) } },
         include: { practice: { select: { name: true } } },
         orderBy: { dueOn: "asc" },
     }).catch(error => {
@@ -41,14 +42,14 @@ async function loadMission(userId: string): Promise<MissionView> {
 export async function getDailyMission(): Promise<MissionView | null> {
     const session = await auth();
     if (!session?.user?.id) return null;
-    return loadMission(session.user.id);
+    return loadMission(session.user.id, session.user.clubId ?? null);
 }
 
 // Today's review lines for one practice that are still waiting to be played.
 export async function getDueLineIds(practiceId: string): Promise<string[]> {
     const session = await auth();
     if (!session?.user?.id) return [];
-    const mission = await loadMission(session.user.id);
+    const mission = await loadMission(session.user.id, session.user.clubId ?? null);
     const group = mission.review.find(entry => entry.practiceId === practiceId);
     return group ? group.lineIds.filter(id => !group.doneIds.includes(id)) : [];
 }

@@ -1,6 +1,5 @@
 "use server";
 
-import { auth } from "@/auth";
 import { prisma } from "@/lib/db";
 import { revalidatePath } from "next/cache";
 import { getAssignmentProgress, type AssignmentProgress, type AssignmentRecord } from "@/lib/assignments";
@@ -9,16 +8,11 @@ import { loadProgressHistory, puzzleHistoryStart, toAssignmentRecord } from "@/l
 import { addDays, sofiaDay } from "@/lib/reviewSchedule";
 import { summarizeStudent, type StudentSummary } from "@/lib/studentSummary";
 import { findCurriculumLevel } from "@/lib/curriculum";
+import { clubStudentsWhere, isStudentOfClub, requireCoach } from "@/lib/clubAccess";
 
 // Coaches keep seeing homework for two weeks after it was due.
 const COACH_HISTORY_DAYS = 14;
 const MAX_TARGET = 50;
-
-async function requireCoach() {
-    const session = await auth();
-    if (session?.user?.role !== "COACH" || !session.user.id) throw new Error("Unauthorized");
-    return session.user.id;
-}
 
 export interface AssignmentInput {
     studentId: string | null;
@@ -31,37 +25,63 @@ export interface AssignmentInput {
 }
 
 export async function createAssignment(input: AssignmentInput) {
-    const coachId = await requireCoach();
+    const { coachId, clubId } = await requireCoach();
+    const data = await assignmentData(input, clubId);
+    await prisma.assignment.create({ data: { clubId, coachId, ...data } });
+    revalidateHomework();
+}
+
+async function assignmentData(input: AssignmentInput, clubId: string, originalDueOn?: string) {
+    if (!["PRACTICE", "PUZZLE_THEME", "LEVEL"].includes(input.kind)) throw new Error("Invalid homework type");
     const target = input.kind === "LEVEL" ? 1 : Math.round(input.target);
     if (!Number.isFinite(target) || target < 1 || target > MAX_TARGET) throw new Error("Invalid target");
-    if (!/^\d{4}-\d{2}-\d{2}$/.test(input.dueOn) || input.dueOn < sofiaDay(new Date())) throw new Error("Invalid due date");
+    const dueOn = new Date(`${input.dueOn}T00:00:00Z`);
+    if (!/^\d{4}-\d{2}-\d{2}$/.test(input.dueOn) || !Number.isFinite(dueOn.getTime()) || dueOn.toISOString().slice(0, 10) !== input.dueOn || (input.dueOn !== originalDueOn && input.dueOn < sofiaDay(new Date()))) throw new Error("Invalid due date");
     if (input.kind === "PRACTICE" && !input.practiceId) throw new Error("Choose a practice");
+    if (input.kind === "PRACTICE" && !(await prisma.practice.findUnique({ where: { id: input.practiceId }, select: { id: true } }))) throw new Error("Unknown practice");
     if (input.kind === "PUZZLE_THEME" && !input.tag) throw new Error("Choose a puzzle theme");
     if (input.kind === "LEVEL" && !(input.tag && findCurriculumLevel(input.tag))) throw new Error("Choose a level");
-    if (input.studentId && !(await prisma.user.findFirst({ where: { id: input.studentId, role: "STUDENT" } }))) {
-        throw new Error("Unknown student");
-    }
+    if (input.studentId && !(await isStudentOfClub(clubId, input.studentId))) throw new Error("Unknown student");
 
-    await prisma.assignment.create({
-        data: {
-            coachId,
-            studentId: input.studentId,
-            kind: input.kind,
-            practiceId: input.kind === "PRACTICE" ? input.practiceId : null,
-            tag: input.kind === "PRACTICE" ? null : input.tag,
-            target,
-            dueOn: new Date(`${input.dueOn}T00:00:00Z`),
-            note: input.note?.trim() || null,
-        },
-    });
+    return {
+        studentId: input.studentId,
+        kind: input.kind,
+        practiceId: input.kind === "PRACTICE" ? input.practiceId : null,
+        tag: input.kind === "PRACTICE" ? null : input.tag,
+        target,
+        dueOn,
+        note: input.note?.trim().slice(0, 300) || null,
+    };
+}
+
+function revalidateHomework() {
     revalidatePath("/[locale]/coach/assignments", "page");
     revalidatePath("/[locale]/coach/students/[id]", "page");
+    revalidatePath("/[locale]/coach/dashboard", "page");
+    revalidatePath("/[locale]/dashboard", "page");
+}
+
+export async function getAssignmentForEdit(id: string) {
+    const { coachId, clubId } = await requireCoach();
+    const assignment = await prisma.assignment.findFirst({ where: { id, coachId, clubId } });
+    if (!assignment) return null;
+    return { id: assignment.id, studentId: assignment.studentId, kind: assignment.kind, practiceId: assignment.practiceId ?? undefined, tag: assignment.tag ?? undefined, target: assignment.target, note: assignment.note ?? "", dueOn: assignment.dueOn.toISOString().slice(0, 10) };
+}
+
+export async function updateAssignment(id: string, input: AssignmentInput) {
+    const { coachId, clubId } = await requireCoach();
+    const assignment = await prisma.assignment.findFirst({ where: { id, coachId, clubId } });
+    if (!assignment) throw new Error("Unauthorized or not found");
+    const data = await assignmentData(input, clubId, assignment.dueOn.toISOString().slice(0, 10));
+    const result = await prisma.assignment.updateMany({ where: { id, coachId, clubId }, data });
+    if (!result.count) throw new Error("Unauthorized or not found");
+    revalidateHomework();
 }
 
 export async function deleteAssignment(id: string) {
-    const coachId = await requireCoach();
+    const { coachId, clubId } = await requireCoach();
     const assignment = await prisma.assignment.findUnique({ where: { id } });
-    if (!assignment || assignment.coachId !== coachId) throw new Error("Unauthorized or not found");
+    if (!assignment || assignment.coachId !== coachId || assignment.clubId !== clubId) throw new Error("Unauthorized or not found");
     await prisma.assignment.delete({ where: { id } });
     revalidatePath("/[locale]/coach/assignments", "page");
     revalidatePath("/[locale]/coach/students/[id]", "page");
@@ -83,14 +103,14 @@ export interface CoachOverview {
 }
 
 export async function getCoachOverview(): Promise<CoachOverview> {
-    const coachId = await requireCoach();
+    const { coachId, clubId } = await requireCoach();
     const now = new Date();
     const today = sofiaDay(now);
 
     const [students, assignmentRows] = await Promise.all([
-        prisma.user.findMany({ where: { role: "STUDENT" }, select: { id: true, name: true, image: true, startLevel: true }, orderBy: { name: "asc" } }),
+        prisma.user.findMany({ where: clubStudentsWhere(clubId), select: { id: true, name: true, image: true, startLevel: true }, orderBy: { name: "asc" } }),
         prisma.assignment.findMany({
-            where: { dueOn: { gte: new Date(`${addDays(today, -COACH_HISTORY_DAYS)}T00:00:00Z`) } },
+            where: { clubId, dueOn: { gte: new Date(`${addDays(today, -COACH_HISTORY_DAYS)}T00:00:00Z`) } },
             include: { practice: { select: { name: true } }, coach: { select: { name: true } } },
             orderBy: [{ dueOn: "asc" }, { createdAt: "asc" }],
         }),

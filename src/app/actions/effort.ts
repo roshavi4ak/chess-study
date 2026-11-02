@@ -7,6 +7,7 @@ import { weeklyEffort, type WeeklyEffort } from "@/lib/effortBoard";
 import { getExcludedLichessIds } from "@/lib/leaderboardExclusions";
 import { loadProgressHistory } from "@/lib/progressHistory";
 import { sofiaDay, weekDays } from "@/lib/reviewSchedule";
+import { clubStudentsWhere } from "@/lib/clubScope";
 
 export interface EffortRow extends WeeklyEffort {
     id: string;
@@ -29,7 +30,7 @@ export async function getEffortBoard(): Promise<EffortBoardData> {
     const now = new Date();
     const days = weekDays(sofiaDay(now));
     const students = await prisma.user.findMany({
-        where: { role: "STUDENT", lichessId: { notIn: await getExcludedLichessIds() } },
+        where: { ...clubStudentsWhere(session.user.clubId), lichessId: { notIn: await getExcludedLichessIds() } },
         select: { id: true, name: true, image: true },
     });
     // Eight days back covers the whole Sofia week whatever the server's timezone.

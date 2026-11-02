@@ -31,7 +31,8 @@ async function unusedCode() {
 
 export async function createRace(input: { mode: "RACE" | "DUEL"; level?: keyof typeof RACE_LEVELS; tag?: string }): Promise<{ code: string }> {
     const user = await requireUser();
-    if (input.mode === "RACE" && user.role !== "COACH") throw new Error("Only coaches can host a club race");
+    if (!user.clubId) throw new Error("Join a club first");
+    if (input.mode === "RACE" && (user.role !== "COACH" || !user.clubId)) throw new Error("Only coaches can host a club race");
     const start = input.mode === "RACE"
         ? RACE_LEVELS[input.level ?? "easy"] ?? RACE_LEVELS.easy
         : streakStart((await prisma.user.findUnique({ where: { id: user.id! }, select: { ratingPuzzle: true } }))?.ratingPuzzle);
@@ -42,6 +43,7 @@ export async function createRace(input: { mode: "RACE" | "DUEL"; level?: keyof t
         data: {
             code,
             hostId: user.id!,
+            clubId: user.clubId,
             mode: input.mode,
             puzzleIds: puzzles.map(puzzle => puzzle.id),
             durationSec: input.mode === "RACE" ? RACE_SECONDS : DUEL_SECONDS,
@@ -56,8 +58,10 @@ export async function joinRace(code: string): Promise<{ ok: true } | { ok: false
     const user = await requireUser();
     const race = await findRace(code.trim());
     if (!race) return { ok: false, reason: "notFound" };
+    if (!race.clubId || !(user.clubs ?? []).some(club => club.id === race.clubId)) return { ok: false, reason: "notFound" };
     if (race.entries.some(entry => entry.userId === user.id)) return { ok: true };
     if (racePhase(race, new Date()) !== "waiting") return { ok: false, reason: "started" };
+    // A club race is only for the host's club; duels are between any two children of the same club.
     const limit = race.mode === "DUEL" ? 2 : MAX_RACERS;
     if (race.entries.length >= limit) return { ok: false, reason: "full" };
     await prisma.puzzleRaceEntry.create({ data: { raceId: race.id, userId: user.id! } });
@@ -68,6 +72,7 @@ export async function startRace(code: string) {
     const user = await requireUser();
     const race = await findRace(code);
     if (!race || race.hostId !== user.id) throw new Error("Only the host can start the race");
+    if (!race.clubId || !(user.clubs ?? []).some(club => club.id === race.clubId)) throw new Error("Unknown club");
     if (racePhase(race, new Date()) !== "waiting") return;
     if (race.entries.length < (race.mode === "DUEL" ? 2 : 1)) throw new Error("Wait for racers to join");
     const startsAt = new Date(Date.now() + COUNTDOWN_SECONDS * 1000);
@@ -81,6 +86,7 @@ export async function submitRaceEvent(code: string, event: RaceEvent): Promise<b
     const user = await requireUser();
     const race = await findRace(code);
     if (!race?.startsAt || !race.endsAt) return false;
+    if (!race.clubId || !(user.clubs ?? []).some(club => club.id === race.clubId)) return false;
     const now = Date.now();
     if (now < race.startsAt.getTime() || now > race.endsAt.getTime() + LATE_GRACE_MS) return false;
     const entry = race.entries.find(item => item.userId === user.id);
@@ -100,6 +106,7 @@ export async function createRematch(code: string): Promise<{ code: string }> {
     const user = await requireUser();
     const race = await findRace(code);
     if (!race || race.hostId !== user.id) throw new Error("Only the host can start a rematch");
+    if (!race.clubId || !(user.clubs ?? []).some(club => club.id === race.clubId)) throw new Error("Unknown club");
     if (race.nextRaceId) {
         const existing = await prisma.puzzleRace.findUnique({ where: { id: race.nextRaceId }, select: { code: true } });
         if (existing) return existing;
@@ -112,6 +119,7 @@ export async function createRematch(code: string): Promise<{ code: string }> {
         data: {
             code: newCode,
             hostId: user.id!,
+            clubId: race.clubId,
             mode: race.mode,
             puzzleIds: puzzles.map(puzzle => puzzle.id),
             durationSec: race.durationSec,

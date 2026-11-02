@@ -110,7 +110,7 @@ beforeEach(() => {
     linkProps.length = 0;
     requests = [];
     pushes = [];
-    session = { user: { id: 'student', role: 'COACH', ratingPuzzle: 1500 } };
+    session = { user: { id: 'student', role: 'COACH', clubId: 'club-a', ratingPuzzle: 1500 } };
     router = { push: href => pushes.push(href), prefetch: () => assert.fail('Unexpected router prefetch') };
     globalThis.fetch = async (input, init) => {
         requests.push({ url: new URL(input, window.location.origin), init });
@@ -177,6 +177,12 @@ for (const locale of ['en', 'bg']) {
         const CoachDashboard = loadSource('../src/app/[locale]/coach/dashboard/page.tsx', {
             ...common,
             '@/auth': { auth: async () => session },
+            '@/lib/clubAccess': {
+                clubStudentsWhere: loadSource('../src/lib/clubScope.ts').clubStudentsWhere,
+                getCoachContext: async () => ({ coachId: session.user.id, clubId: session.user.clubId }),
+                getViewer: async () => session.user,
+                isSiteAdmin: () => false,
+            },
             '@/lib/db': { prisma: { user: { findMany: async () => [] } } },
             '@/app/actions/assignments': { getCoachOverview: async () => ({ students }) },
             '@/lib/coachDashboard': dashboard,

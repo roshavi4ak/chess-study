@@ -80,17 +80,17 @@ for (const routeName of ['next', 'random']) test(`${routeName} API ignores clien
     assert.equal(result.headers['Cache-Control'], 'no-store');
     assert.deepEqual(result.body.range, { min: 1500, max: 1800 });
 });
-function actions({ role = 'STUDENT', authenticated = true, settings = null, targetRole = 'STUDENT', onLock } = {}) {
+function actions({ role = 'STUDENT', authenticated = true, settings = null, targetRole = 'STUDENT', targetClub = 'club-1', onLock } = {}) {
     let stored = settings; const writes = [], calls = [];
     const database = {
         $queryRaw: async () => { calls.push('lock'); if (onLock) stored = onLock(); return []; },
         user: {
-            findUnique: async ({ where }) => { calls.push('read'); return { id: where.id, role: targetRole, ratingPuzzle: 1363, puzzleDifficulty: stored }; },
+            findUnique: async ({ where }) => { calls.push('read'); return { id: where.id, role: targetRole, memberships: targetClub ? [{ clubId: targetClub }] : [], ratingPuzzle: 1363, puzzleDifficulty: stored }; },
             update: async input => { calls.push('write'); stored = input.data.puzzleDifficulty; writes.push(input); },
         },
     };
     const actionModule = loadSource('../src/app/actions/puzzleDifficulty.ts', {
-        '@/auth': { auth: async () => authenticated ? { user: { id: 'me', role } } : null },
+        '@/auth': { auth: async () => authenticated ? { user: { id: 'me', role, clubId: 'club-1' } } : null },
         '@/lib/db': { prisma: { ...database, $transaction: async callback => callback(database) } },
         '@/lib/puzzleDifficulty': policy, 'next/cache': { revalidatePath() {} },
     });
@@ -125,4 +125,7 @@ test('coaches can set a student policy and lock choice, but cannot use student m
     assert.equal(result.view.canEditLimits, true); assert.equal(result.view.min, 1463); assert.equal(a.writes[0].where.id, 'student');
     const denied = actions({ role: 'COACH', targetRole: 'COACH' });
     assert.equal((await denied.savePuzzleDifficulty(settings, 'coach')).error, 'notFound'); assert.equal(denied.writes.length, 0);
+    const otherClub = actions({ role: 'COACH', targetClub: 'club-2' });
+    assert.equal((await otherClub.getPuzzleDifficulty('student')).error, 'notFound');
+    assert.equal((await otherClub.savePuzzleDifficulty(settings, 'student')).error, 'notFound'); assert.equal(otherClub.writes.length, 0);
 });

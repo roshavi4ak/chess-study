@@ -1,9 +1,9 @@
-import { auth } from "@/auth";
 import { prisma } from "@/lib/db";
+import { clubStudentsWhere, getCoachContext, getViewer, isSiteAdmin } from "@/lib/clubAccess";
 import { redirect } from "next/navigation";
 import { getLocale, getTranslations } from "next-intl/server";
 import { Link } from "@/i18n/navigation";
-import { Activity, ArrowLeft, CheckCircle2, ChevronLeft, ChevronRight, GraduationCap, Users, AlertCircle, SearchX } from "lucide-react";
+import { Activity, ArrowLeft, CheckCircle2, ChevronLeft, ChevronRight, GraduationCap, Users, AlertCircle, SearchX, School, ShieldCheck } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { getCoachOverview } from "@/app/actions/assignments";
 import CoachDashboardFilters from "@/components/CoachDashboardFilters";
@@ -12,14 +12,15 @@ import { dashboardHref, dashboardPagination, DASHBOARD_PAGE_SIZE, filterDashboar
 import { loadDashboardActivity, loadDashboardTeams, type DashboardActivity } from "@/lib/coachDashboardData";
 
 export default async function CoachDashboard({ searchParams }: { searchParams: Promise<DashboardParams> }) {
-    const session = await auth();
-    if (session?.user?.role !== "COACH") redirect("/dashboard");
+    const viewer = await getViewer();
+    const coach = await getCoachContext();
+    if (!coach) redirect(isSiteAdmin(viewer?.lichessId) ? "/admin/clubs" : "/dashboard");
 
     const filters = parseDashboardFilters(await searchParams);
-    const [t, h, locale, overview, roster, teams] = await Promise.all([
-        getTranslations("CoachDashboard"), getTranslations("CoachHomework"), getLocale(), getCoachOverview(),
+    const [t, h, c, locale, overview, roster, teams] = await Promise.all([
+        getTranslations("CoachDashboard"), getTranslations("CoachHomework"), getTranslations("Clubs"), getLocale(), getCoachOverview(),
         prisma.user.findMany({
-            where: { role: "STUDENT" },
+            where: clubStudentsWhere(coach.clubId),
             select: {
                 id: true, ratingPuzzle: true,
                 _count: { select: {
@@ -29,7 +30,7 @@ export default async function CoachDashboard({ searchParams }: { searchParams: P
                 } },
             },
         }),
-        loadDashboardTeams(),
+        loadDashboardTeams(coach.clubId),
     ]);
     const progress = new Map(roster.map(student => [student.id, student]));
     const students: DashboardStudent[] = overview.students.map(student => ({
@@ -58,6 +59,8 @@ export default async function CoachDashboard({ searchParams }: { searchParams: P
             <header className="flex flex-wrap items-start justify-between gap-4">
                 <div><p className="mb-1 text-xs font-semibold uppercase tracking-widest text-blue-600 dark:text-blue-400">{t("clubOverview")}</p><h1 className="text-2xl font-bold tracking-tight text-gray-900 sm:text-3xl dark:text-white">{t("title")}</h1><p className="mt-1 hidden text-sm text-gray-500 sm:block dark:text-gray-400">{t("intro")}</p></div>
                 <div className="flex flex-wrap gap-2">
+                    {isSiteAdmin(viewer?.lichessId) && <Link href="/admin/clubs" className="inline-flex items-center gap-2 rounded-lg border border-gray-200 bg-white px-3 py-2 text-sm font-medium text-gray-700 hover:bg-gray-50 dark:border-gray-700 dark:bg-gray-800 dark:text-gray-200 dark:hover:bg-gray-700"><ShieldCheck className="h-4 w-4" aria-hidden="true" />{c("adminTitle")}</Link>}
+                    <Link href="/coach/club" className="inline-flex items-center gap-2 rounded-lg border border-gray-200 bg-white px-3 py-2 text-sm font-medium text-gray-700 hover:bg-gray-50 dark:border-gray-700 dark:bg-gray-800 dark:text-gray-200 dark:hover:bg-gray-700"><School className="h-4 w-4" aria-hidden="true" />{c("myClub")}</Link>
                     <Link href="/coach/teams" className="inline-flex items-center gap-2 rounded-lg border border-gray-200 bg-white px-3 py-2 text-sm font-medium text-gray-700 hover:bg-gray-50 dark:border-gray-700 dark:bg-gray-800 dark:text-gray-200 dark:hover:bg-gray-700"><Users className="h-4 w-4" aria-hidden="true" />{h("manageTeams")}</Link>
                     <Link href="/coach/assignments" className="inline-flex items-center gap-2 rounded-lg border border-gray-200 bg-white px-3 py-2 text-sm font-medium text-gray-700 hover:bg-gray-50 dark:border-gray-700 dark:bg-gray-800 dark:text-gray-200 dark:hover:bg-gray-700"><GraduationCap className="h-4 w-4" aria-hidden="true" />{h("manageHomework")}</Link>
                 </div>

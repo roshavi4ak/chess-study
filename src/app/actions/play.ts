@@ -59,13 +59,15 @@ export async function getPersonalBests(): Promise<PersonalBests> {
     const empty: PersonalBests = { streak: 0, coordinates: 0, byKey: {}, clubWeek: { streak: [], coordinates: [] }, clubAllTime: { streak: [], coordinates: [] } };
     try {
         const days = weekDays(sofiaDay(new Date()));
+        // Club records only list players from the child's own club; without a club they stay empty.
+        const clubId = user.clubId ?? "";
         // A day of margin on both sides; the exact Sofia week is filtered below.
         const since = new Date(`${days[0]}T00:00:00Z`);
         since.setUTCDate(since.getUTCDate() - 1);
         const [mine, week, allTime, excluded] = await Promise.all([
             prisma.playSession.groupBy({ by: ["kind", "key"], where: { userId: user.id! }, _max: { score: true } }),
             prisma.playSession.findMany({
-                where: { kind: { in: ["STREAK", "COORDINATES"] }, createdAt: { gte: since } },
+                where: { kind: { in: ["STREAK", "COORDINATES"] }, createdAt: { gte: since }, user: { memberships: { some: { clubId } } } },
                 select: { kind: true, score: true, createdAt: true, user: { select: { id: true, name: true, lichessId: true } } },
             }),
             prisma.playSession.groupBy({
@@ -76,7 +78,7 @@ export async function getPersonalBests(): Promise<PersonalBests> {
             getExcludedLichessIds(),
         ]);
         const players = await prisma.user.findMany({
-            where: { id: { in: [...new Set(allTime.map(row => row.userId))] } },
+            where: { id: { in: [...new Set(allTime.map(row => row.userId))] }, memberships: { some: { clubId } } },
             select: { id: true, name: true, lichessId: true },
         });
         const playersById = new Map(players.map(player => [player.id, player]));

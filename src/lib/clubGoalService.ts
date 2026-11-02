@@ -3,12 +3,14 @@ import type { PlaySessionRecord, PracticeAttemptRecord, PracticeInfo } from "@/l
 import { getExcludedLichessIds } from "@/lib/leaderboardExclusions";
 import { addDays } from "@/lib/reviewSchedule";
 import { goalValue, type GoalActivity, type GoalDefinition, type GoalPuzzleAttempt } from "@/lib/clubGoals";
+import { clubStudentsWhere } from "@/lib/clubScope";
 
-// Children who take part in teams and club goals: students not hidden from the leaderboards.
-export async function loadClubStudents() {
+// Children who take part in a club's teams and goals: its students not hidden from the leaderboards.
+export async function loadClubStudents(clubId: string | string[] | null) {
+    const clubIds = typeof clubId === "string" ? [clubId] : clubId ?? [];
     return prisma.user.findMany({
-        where: { role: "STUDENT", lichessId: { notIn: await getExcludedLichessIds() } },
-        select: { id: true, name: true, ratingPuzzle: true },
+        where: { ...(clubIds.length ? { role: "STUDENT" as const, memberships: { some: { clubId: { in: clubIds } } } } : clubStudentsWhere(null)), lichessId: { notIn: await getExcludedLichessIds() } },
+        select: { id: true, name: true, ratingPuzzle: true, memberships: { where: { clubId: { in: clubIds } }, select: { clubId: true } } },
         orderBy: { name: "asc" },
     });
 }
@@ -19,6 +21,7 @@ export const dateOf = (day: string) => new Date(`${day}T00:00:00Z`);
 
 // Each child's contribution to a goal over its period.
 export async function goalValues(goal: GoalDefinition, userIds: string[]): Promise<Map<string, number>> {
+    userIds = [...new Set(userIds)];
     const values = new Map<string, number>(userIds.map(id => [id, 0]));
     if (!userIds.length || goal.metric === "MANUAL") return values;
 

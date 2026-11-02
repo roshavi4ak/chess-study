@@ -8,6 +8,9 @@ import { Link } from "@/i18n/navigation";
 import { MAX_TEAMS, MIN_TEAMS, TEAM_COLORS, balancedTeams, presetPeriod, type ChallengeScoring, type TeamColor } from "@/lib/clubGoals";
 import TeamGoalFields, { fieldClass, type GoalFieldsValue } from "@/components/TeamGoalFields";
 import { TEAM_STYLE } from "@/components/TeamBadge";
+import ClubScopePicker from "./ClubScopePicker";
+import type { ClubChoice } from "@/lib/clubScope";
+import { eligiblePlanningStudents, teamsByClub } from "@/lib/teamClubSelection";
 
 interface PreviousChallenge {
     id: string;
@@ -16,8 +19,10 @@ interface PreviousChallenge {
 }
 
 // Coach form: name the challenge, choose what counts and when, then split the children into teams.
-export default function ChallengeForm({ students, practices, tags, today, previous = [], savedTeams = [], initialData }: {
-    students: { id: string; name: string | null; ratingPuzzle: number | null }[];
+export default function ChallengeForm({ students, practices, tags, today, previous = [], savedTeams = [], initialData, clubs = [], defaultClubId }: {
+    students: { id: string; name: string | null; ratingPuzzle: number | null; clubIds?: string[] }[];
+    clubs?: ClubChoice[];
+    defaultClubId?: string | null;
     practices: { id: string; name: string }[];
     tags: string[];
     today: string;
@@ -32,11 +37,26 @@ export default function ChallengeForm({ students, practices, tags, today, previo
     const [error, setError] = useState<string | null>(null);
     const [saved, setSaved] = useState(false);
     const [name, setName] = useState(initialData?.name ?? "");
+    const [clubIds, setClubIds] = useState(initialData?.clubIds ?? (defaultClubId ? [defaultClubId] : clubs.slice(0, 1).map(club => club.id)));
+    const visibleStudents = clubs.length ? eligiblePlanningStudents(students, clubIds) : students;
+    const visibleSavedTeams = clubs.length ? savedTeams.filter(team => team.clubIds.every(id => clubIds.includes(id))) : savedTeams;
     const [goal, setGoal] = useState<GoalFieldsValue>(initialData ? { metric: initialData.metric, startsOn: initialData.startsOn, endsOn: initialData.endsOn, tag: initialData.tag ?? "", practiceId: initialData.practiceId ?? "" } : { metric: "PUZZLES_SOLVED", tag: "", practiceId: "", ...presetPeriod("thisWeek", today) });
     const [scoring, setScoring] = useState<ChallengeScoring>(initialData?.scoring ?? "AVERAGE");
     const [teams, setTeams] = useState<{ id?: string; name: string; color: TeamColor }[]>(() => initialData ? initialData.teams.map(team => ({ id: team.id, name: team.name, color: team.color as TeamColor })) : TEAM_COLORS.slice(0, 2).map(color => ({ name: t(`team_${color}`), color })));
     // Child id → team index; children without an entry are not playing.
     const [assignment, setAssignment] = useState<Record<string, number>>(() => Object.fromEntries(initialData?.teams.flatMap((team, index) => team.memberIds.map(id => [id, index])) ?? []));
+
+    function changeClubs(next: string[]) {
+        setClubIds(next);
+        const eligible = new Set(eligiblePlanningStudents(students, next).map(student => student.id));
+        setAssignment(current => Object.fromEntries(Object.entries(current).filter(([id]) => eligible.has(id))));
+    }
+
+    function splitByClub() {
+        const selected = clubs.filter(club => clubIds.includes(club.id));
+        setTeams(selected.map((club, index) => ({ id: teams[index]?.id, name: club.name.slice(0, 40), color: TEAM_COLORS[index] })));
+        setAssignment(teamsByClub(visibleStudents, selected.map(club => club.id)));
+    }
 
     function setTeamCount(count: number) {
         setTeams(TEAM_COLORS.slice(0, count).map((color, index) => teams[index] ?? { name: t(`team_${color}`), color }));
@@ -44,7 +64,7 @@ export default function ChallengeForm({ students, practices, tags, today, previo
     }
 
     function split(byRating: boolean) {
-        const groups = balancedTeams(students.map(student => ({ id: student.id, rating: byRating ? student.ratingPuzzle : 0 })), teams.length);
+        const groups = balancedTeams(visibleStudents.map(student => ({ id: student.id, rating: byRating ? student.ratingPuzzle : 0 })), teams.length);
         setAssignment(Object.fromEntries(groups.flatMap((ids, team) => ids.map(id => [id, team]))));
     }
 
@@ -53,11 +73,11 @@ export default function ChallengeForm({ students, practices, tags, today, previo
         if (!source) return;
         const copied = source.teams.slice(0, MAX_TEAMS).map((team, index) => ({ id: teams[index]?.id, name: team.name, color: (TEAM_COLORS.includes(team.color as TeamColor) ? team.color : TEAM_COLORS[index]) as TeamColor }));
         setTeams(copied);
-        setAssignment(Object.fromEntries(source.teams.flatMap((team, index) => team.memberIds.filter(member => students.some(student => student.id === member)).map(member => [member, index]))));
+        setAssignment(Object.fromEntries(source.teams.flatMap((team, index) => team.memberIds.filter(member => visibleStudents.some(student => student.id === member)).map(member => [member, index]))));
     }
 
     function selectSavedTeam(index: number, id: string) {
-        const source = savedTeams.find(team => team.id === id);
+        const source = visibleSavedTeams.find(team => team.id === id);
         if (!source) return;
         const overlap = source.memberIds.filter(id => assignment[id] !== undefined && assignment[id] !== index);
         if (overlap.length) {
@@ -79,6 +99,7 @@ export default function ChallengeForm({ students, practices, tags, today, previo
         startTransition(async () => {
             try {
                 const input = {
+                    ...(clubs.length ? { clubIds } : {}),
                     name,
                     scoring,
                     ...goal,
@@ -111,6 +132,7 @@ export default function ChallengeForm({ students, practices, tags, today, previo
             <h2 className="text-xl font-bold text-gray-900 dark:text-white">{t(initialData ? "editChallenge" : "newChallenge")}</h2>
             {initialData && <p className="text-sm text-gray-600 dark:text-gray-300">{t("editRecounts")}</p>}
             <fieldset disabled={pending} className="space-y-4">
+            <ClubScopePicker clubs={clubs} value={clubIds} onChange={changeClubs} />
             <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
                 <label className="space-y-1 text-sm font-medium sm:col-span-2">
                     <span>{t("challengeName")}</span>
@@ -140,6 +162,7 @@ export default function ChallengeForm({ students, practices, tags, today, previo
                     </label>
                     <button type="button" onClick={() => split(true)} className="px-3 py-2 rounded-lg bg-indigo-50 dark:bg-indigo-900/40 text-sm font-medium">{t("splitByRating")}</button>
                     <button type="button" onClick={() => split(false)} className="px-3 py-2 rounded-lg bg-indigo-50 dark:bg-indigo-900/40 text-sm font-medium">{t("splitRandom")}</button>
+                    {clubIds.length >= MIN_TEAMS && clubIds.length <= MAX_TEAMS && <button type="button" onClick={splitByClub} className="px-3 py-2 rounded-lg bg-indigo-50 dark:bg-indigo-900/40 text-sm font-medium">{t("splitByClub")}</button>}
                     {previous.length > 0 && (
                         <label className="space-y-1 text-sm font-medium">
                             <span>{t("copyTeams")}</span>
@@ -154,11 +177,11 @@ export default function ChallengeForm({ students, practices, tags, today, previo
                 <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-2">
                     {teams.map((team, index) => (
                         <div key={index} className={`rounded-lg p-2 space-y-2 ${TEAM_STYLE[team.color].soft}`}>
-                            {savedTeams.length > 0 && <label className="block space-y-1 text-xs font-medium">
+                            {visibleSavedTeams.length > 0 && <label className="block space-y-1 text-xs font-medium">
                                 <span>{t("selectSavedTeam", { number: index + 1 })}</span>
                                 <select value={selectedSavedTeams[index]} onChange={event => selectSavedTeam(index, event.target.value)} className={fieldClass}>
                                     <option value="">{t("chooseSavedTeam")}</option>
-                                    {savedTeams.map(saved => <option key={saved.id} value={saved.id}>{saved.name} ({saved.memberIds.length})</option>)}
+                                    {visibleSavedTeams.map(saved => <option key={saved.id} value={saved.id}>{saved.name} ({saved.memberIds.length})</option>)}
                                 </select>
                             </label>}
                             <div className="flex items-center gap-2">
@@ -173,9 +196,9 @@ export default function ChallengeForm({ students, practices, tags, today, previo
                 </div>
 
                 <div className="max-h-80 overflow-y-auto rounded-lg border border-gray-100 dark:border-gray-700 divide-y divide-gray-100 dark:divide-gray-700">
-                    {students.map(student => (
+                    {visibleStudents.map(student => (
                         <div key={student.id} className="flex items-center justify-between gap-2 px-3 py-1.5 text-sm">
-                            <span>{student.name ?? "?"} {student.ratingPuzzle ? <span className="text-xs text-gray-400">({student.ratingPuzzle})</span> : null}</span>
+                            <span className="min-w-0 break-words">{student.name ?? "?"} {student.ratingPuzzle ? <span className="text-xs text-gray-400">({student.ratingPuzzle})</span> : null}{clubs.length > 0 && <span className="block text-xs text-gray-500">{clubs.filter(club => student.clubIds?.includes(club.id)).map(club => club.name).join(" · ")}</span>}</span>
                             <select value={assignment[student.id] ?? ""} aria-label={t("teamFor", { name: student.name ?? "?" })}
                                 onChange={event => setAssignment(previous => {
                                     const next = { ...previous };
@@ -197,7 +220,7 @@ export default function ChallengeForm({ students, practices, tags, today, previo
             {error && <p role="alert" className="text-sm text-red-600 dark:text-red-400">{error}</p>}
             {saved && <p role="status" className="text-sm text-green-700 dark:text-green-400">{t("saved")}</p>}
             <div className="flex items-center gap-4">
-                <button type="submit" disabled={pending} className="px-5 py-2 rounded-lg bg-green-600 text-white font-bold disabled:opacity-50">{t(pending ? "saving" : initialData ? "saveChanges" : "createChallenge")}</button>
+                <button type="submit" disabled={pending || (clubs.length > 0 && !clubIds.length)} className="px-5 py-2 rounded-lg bg-green-600 text-white font-bold disabled:opacity-50">{t(pending ? "saving" : initialData ? "saveChanges" : "createChallenge")}</button>
                 {initialData && <Link href="/coach/teams" className="text-sm text-blue-600 dark:text-blue-400">{t("cancel")}</Link>}
             </div>
         </form>

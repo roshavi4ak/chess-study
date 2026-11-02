@@ -4,6 +4,7 @@ import { notFound } from "next/navigation";
 import { getTranslations } from "next-intl/server";
 import { isSkillTag } from "@/lib/dailyMission";
 import { orderThemes, themeLabel } from "@/lib/puzzleThemes";
+import { getCoachContext } from "@/lib/clubAccess";
 import { loadPuzzleMistakes } from "@/lib/attemptReview";
 import AttemptReview from "@/components/AttemptReview";
 import { Chess } from "chess.js";
@@ -36,8 +37,8 @@ export default async function PuzzlePage(props: PageProps) {
     const [t, tCommon, tCategories] = await Promise.all([getTranslations("Puzzles"), getTranslations("Common"), getTranslations("PuzzleCategories")]);
     // Imported puzzles all carry the description "Lichess Puzzle <id>".
     const lichessId = puzzle.description?.match(/^Lichess Puzzle (\S+)$/)?.[1];
-    const coach = session?.user?.role === "COACH";
-    const mistakes = coach ? await loadPuzzleMistakes(puzzle.id) : [];
+    const coach = await getCoachContext();
+    const mistakes = coach ? await loadPuzzleMistakes(puzzle.id, coach.clubId) : [];
     const tReview = await getTranslations("AttemptReview");
 
     return (

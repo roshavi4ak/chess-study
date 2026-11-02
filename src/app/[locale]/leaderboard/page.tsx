@@ -9,6 +9,7 @@ import { ProfileLinksProvider } from "@/components/ProfileLink";
 import { auth } from "@/auth";
 import { redirect } from "next/navigation";
 import { getTranslations } from "next-intl/server";
+import JoinClubCard from "@/components/JoinClubCard";
 
 export default async function LeaderboardPage({ searchParams }: { searchParams: Promise<{ tab?: string }> }) {
     const { tab } = await searchParams;
@@ -31,7 +32,7 @@ export default async function LeaderboardPage({ searchParams }: { searchParams: 
             getLeagueView(),
         ]);
 
-        const tSettings = await getTranslations("LeaderboardSettings");
+        const [tSettings, tClubs] = await Promise.all([getTranslations("LeaderboardSettings"), getTranslations("Clubs")]);
 
         // Transform data to ensure compatibility
         const stats = {
@@ -49,6 +50,9 @@ export default async function LeaderboardPage({ searchParams }: { searchParams: 
                     <div className="max-w-4xl mx-auto px-4 flex justify-end">
                         <Link href="/leaderboard/settings" className="text-sm text-blue-600 dark:text-blue-400 hover:underline">{tSettings("editHidden")} →</Link>
                     </div>
+                )}
+                {session.user?.role === "STUDENT" && !session.user.clubId && (
+                    <div className="max-w-4xl mx-auto px-4 mb-6"><JoinClubCard intro={tClubs("noClubLeaderboard")} /></div>
                 )}
                 {/* Coaches can open each child's profile from any name on the boards. */}
                 <ProfileLinksProvider value={session.user?.role === "COACH"}>

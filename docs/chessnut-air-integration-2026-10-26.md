@@ -1,4 +1,4 @@
-# Chessnut Air opening practice
+# Chessnut Air integration
 
 Implemented locally on 26 October 2026. Direct Web Bluetooth in Chrome is the target for Android phones, the MacBook Air M1, and Windows. No native helper or new package is needed. This feature is in opening **practice sessions** (`/[locale]/practices/[id]`), accessible under Openings → Practice Openings. The separate step-by-step opening viewers are unchanged.
 
@@ -41,3 +41,15 @@ Initial result: 19 Chessnut tests and 20 existing practice/learning/review test 
 These checks do not establish compatibility with the user's physical board/firmware or with an actual Android or Mac Bluetooth stack. First live test: connect, confirm the standard position, verify a1/h8 lights, play e2–e4, confirm the indicated opponent reply, test a deliberate wrong move/undo, then disconnect/reconnect. Repeat on the Android phone and Mac before using it for a class. No board commands were sent during implementation.
 
 Browser layout was checked at 390 × 844 and 1440 × 900 using a temporary sample opening, including a simulated BLE connection and opponent LED command. Neither viewport overflowed horizontally. The real local practice page could not be loaded because the configured local PostgreSQL service at port 5433 was unavailable; no database settings or records were changed. The temporary preview route was removed after verification.
+
+## Additional activities
+
+Board support extends to animal bots, endgame practice, beginner micro-lessons/practice/tests, Lichess AI games in Play, and all three mini-world game types (piece movement, pawn wars and puzzle sets). Each activity presents the same Connect Chessnut panel. Move both colours by hand and follow the printed coordinates. The phone/computer still provides explanations, activity selection and buttons. For castling in free play, move the king first, then the rook; for promotion, replace the pawn with the chosen piece.
+
+The physical setup must match the screen before play, scoring or an engine's next turn proceeds. Engine replies, undo, demonstration steps and new exercises guide the required arrangement with lights. Piece identification in beginner lessons and animal coaching accepts lifting the requested piece and putting it back. To change demonstration steps or advance a lesson, first finish arranging its position. Hints follow each activity's existing help progression; beginner exercises also suggest the next move after two wrong attempts. Existing opening hint behavior is preserved. All use the same five hint pulses, three correction pulses and ten completion pulses.
+
+Mini-world apples and stars are empty target squares illuminated by the board. Place only the chess pieces displayed on screen; do not add physical pieces for the fruit/star graphics. Captures and guard responses require arranging the resulting screen position. Pawn-only games intentionally keep a pawn on the final rank when the mini-game ends. Mini-world puzzle sets wait for the physical final position and allow the completion flashes to finish before advancing automatically.
+
+`ChessnutSession` owns the Bluetooth connection across question/level remounts within beginner activities and mini-worlds, and across endgame exercises. Leaving the page releases it. `useActivityChessnut` reconciles canonical activity positions with stable physical reports. Standard chess still uses chess.js; kingless games supply candidates from their own rules. Asynchronous Lichess moves are latched while in flight, retain newer streamed state, recover from failed submissions, and ignore acknowledgements/stream callbacks from a retired game. The friend challenge view keeps its existing screen interaction.
+
+`scripts/test-chessnut-activities.cjs` exercises real React activity components with a simulated Air and mocked engine, Lichess and progress boundaries. It covers both player colours, computer-reply placement, final-position scoring, correction/retry, lift-and-replace identification, kingless movement, pawn wins/replies, pairing across remounts/puzzles, single Lichess submissions, failures and late responses. These tests create no real Lichess games and submit no student records. Hardware testing of these newly added activities remains a separate user check.

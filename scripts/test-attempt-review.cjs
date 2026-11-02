@@ -11,13 +11,13 @@ const { NextIntlClientProvider, createTranslator } = require('next-intl');
 const { Chess } = require('chess.js');
 const { sourceLoader } = require('./test-support/chessnut.cjs');
 const messages = Object.fromEntries(['en', 'bg'].map(locale => [locale, require(`../messages/${locale}.json`)]));
-let session, writes, records, requests, locale;
+let session, coach, writes, records, requests, locale;
 const originalFetch = globalThis.fetch;
 const initial = new Chess().fen();
 const setup = new Chess(); setup.move('e4');
 const mistake = { ply: 1, fen: setup.fen(), played: 'd7d5', expected: ['e7e5'] };
 const puzzle = { id: 'puzzle', name: 'Example', fen: initial, solution: 'e2e4 e7e5 g1f3 b8c6', rating: 1500, ratingDeviation: 350, volatility: 0.06, tags: ['fork'] };
-const students = [{ id: 'student', name: 'Alice', role: 'STUDENT' }, { id: 'second', name: 'Boris', role: 'STUDENT' }, { id: 'foreign', name: 'Coach', role: 'COACH' }];
+const students = [{ id: 'student', name: 'Alice', role: 'STUDENT', clubId: 'club' }, { id: 'second', name: 'Boris', role: 'STUDENT', clubId: 'club' }, { id: 'foreign', name: 'Private', role: 'STUDENT', clubId: 'other' }];
 function board({ options }) {
     const game = new Chess(options.position);
     return React.createElement('div', { 'data-testid': options.id, 'data-position': options.position, 'data-arrows': JSON.stringify(options.arrows ?? []) },
@@ -26,13 +26,13 @@ function board({ options }) {
 const prisma = {
     user: {
         findUnique: async () => ({ ratingPuzzle: 1500, puzzleRd: 350, puzzleVolatility: 0.06 }),
-        findFirst: async ({ where }) => students.find(student => student.id === where.id && student.role === where.role) ?? null,
+        findFirst: async ({ where }) => students.find(student => student.id === where.id && student.clubId === where.memberships.some.clubId && student.role === where.role) ?? null,
         update: async args => { writes.push({ table: 'user', ...args }); },
     },
     puzzle: { findUnique: async () => puzzle, update: async args => { writes.push({ table: 'puzzle', ...args }); } },
     puzzleAttempt: {
         findFirst: async ({ where }) => records.find(row => Object.entries(where).every(([key, value]) => row[key] === value)) ?? null,
-        findMany: async ({ where }) => records.filter(row => row.puzzleId === where.puzzleId && row.success === where.success && students.some(student => student.id === row.userId && student.role === where.user.role)).map(row => ({ ...row, user: students.find(student => student.id === row.userId) })),
+        findMany: async ({ where }) => records.filter(row => row.puzzleId === where.puzzleId && row.success === where.success && students.some(student => student.id === row.userId && student.role === where.user.role && student.clubId === where.user.memberships.some.clubId)).map(row => ({ ...row, user: students.find(student => student.id === row.userId) })),
         create: async ({ data }) => { const row = { id: `attempt-${records.length}`, createdAt: new Date(), puzzle, ...data }; records.push(row); writes.push({ table: 'attempt', data }); return row; },
         update: async ({ where, data }) => { const row = records.find(item => item.id === where.id); Object.assign(row, data); writes.push({ table: 'attemptUpdate', data }); return row; },
     },
@@ -42,6 +42,7 @@ const prisma = {
 const load = sourceLoader({
     '@/auth': { auth: async () => session },
     '@/lib/db': { prisma },
+    '@/lib/clubAccess': { getCoachContext: async () => coach },
     '@/i18n/navigation': { Link: ({ href, children, prefetch, ...props }) => React.createElement('a', { href, 'data-prefetch': String(prefetch), ...props }, children), useRouter: () => ({ push() {} }) },
     'next/server': { NextResponse: Response },
     'next/cache': { revalidatePath() {} },
@@ -62,7 +63,7 @@ const wrap = child => React.createElement(NextIntlClientProvider, { locale, mess
 const send = (method, body) => (method === 'POST' ? POST : PATCH)(new Request('http://localhost/api/puzzles/submit', { method, headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) }));
 const drop = async uci => act(async () => fireEvent.click(within(screen.getByTestId('puzzle-solver')).getByRole('button', { name: uci })));
 beforeEach(() => {
-    session = { user: { id: 'student' } }; locale = 'en'; writes = []; records = []; requests = [];
+    session = { user: { id: 'student' } }; coach = { coachId: 'coach', clubId: 'club' }; locale = 'en'; writes = []; records = []; requests = [];
     globalThis.fetch = async (_input, init) => {
         requests.push(init);
         return send(init.method, JSON.parse(init.body));
@@ -133,22 +134,21 @@ test('bad mistake payloads fail before changing ratings', async () => {
     }
 });
 
-test('a puzzle review combines all students and all failed attempts, excluding coach accounts', async () => {
+test('a puzzle review combines all students and all failed attempts within the coach’s club', async () => {
     records = students.map((student, index) => ({ id: String(index), userId: student.id, puzzleId: 'puzzle', success: false, createdAt: new Date(), moveErrors: index === 0 ? null : [mistake] }));
     records.push({ ...records[0], id: 'solved', success: true });
-    const attempts = await loadPuzzleMistakes('puzzle');
+    const attempts = await loadPuzzleMistakes('puzzle', 'club');
     assert.deepEqual(attempts.map(row => row.student), ['Alice', 'Boris']);
     assert.equal(attempts[0].errors, null);
     assert.deepEqual(attempts[1].errors, [mistake]);
-    assert.deepEqual(await loadPuzzleMistakes('unknown-puzzle'), []);
+    assert.deepEqual(await loadPuzzleMistakes('puzzle', 'other-club'), []);
 });
 
-test('activity URLs require a coach and cannot open coach accounts or another student’s attempt', async () => {
-    session.user.role = 'COACH';
+test('copied activity URLs cannot open a child in another club or another child’s attempt', async () => {
     records.push({ id: 'foreign-attempt', userId: 'foreign', puzzle });
     await assert.rejects(ReviewPage({ params: Promise.resolve({ id: 'foreign', kind: 'puzzle', attemptId: 'foreign-attempt' }) }), /NOT_FOUND/);
     await assert.rejects(ReviewPage({ params: Promise.resolve({ id: 'student', kind: 'puzzle', attemptId: 'foreign-attempt' }) }), /NOT_FOUND/);
-    session = null;
+    coach = null;
     await assert.rejects(ReviewPage({ params: Promise.resolve({ id: 'student', kind: 'puzzle', attemptId: 'foreign-attempt' }) }), /REDIRECT/);
 });
 
@@ -322,13 +322,13 @@ test('student timelines and recent puzzle rows link to the specific recorded att
         } },
         '@/lib/levelProgress': { loadLevel: async () => ({ currentId: 'pawn-1', currentIndex: 0, passed: [], kingPasses: 0, kingRating: 1000, best: {} }) },
     });
-    const profile = await loadProfile('src/lib/studentProfile.ts').loadStudentProfile('student');
+    const profile = await loadProfile('src/lib/studentProfile.ts').loadStudentProfile('student', 'club');
     assert.equal(profile.recentPuzzles[0].attemptId, 'exact-puzzle-attempt');
     assert.deepEqual(profile.timeline.map(event => event.id).sort(), ['exact-level-attempt', 'exact-puzzle-attempt']);
     const loadPage = sourceLoader({
         '@/lib/studentProfile': { loadStudentProfile: async () => profile },
         '@/lib/attemptReview': { activityReviewHref: (id, kind, attemptId) => `/coach/students/${id}/activity/${kind}/${attemptId}` },
-        '@/auth': { auth: async () => ({ user: { id: 'coach', role: 'COACH' } }) },
+        '@/lib/clubAccess': { getCoachContext: async () => coach },
         '@/app/actions/assignments': { getAssignmentOptions: async () => ({ practices: [], tags: [] }) },
         '@/components/StartLevelSelect': () => null, '@/components/StudentHomeworkPanel': () => null,
         '@/components/DeleteAssignmentButton': () => null, '@/components/PuzzleDifficultySettings': () => null,

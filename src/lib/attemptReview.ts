@@ -1,16 +1,12 @@
 import { prisma } from "@/lib/db";
-import { auth } from "@/auth";
+import { clubStudentsWhere } from "@/lib/clubScope";
 import { readMoveErrors } from "@/lib/attemptMoves";
 import type { ReviewAttempt } from "@/components/AttemptReview";
 
-// The current live installation is one school. Require a coach before loading another student's review.
-export async function getReviewCoach() {
-    const session = await auth();
-    return session?.user?.role === "COACH" && session.user.id ? { coachId: session.user.id } : null;
-}
-export async function loadPuzzleMistakes(puzzleId: string): Promise<ReviewAttempt[]> {
+// Scope every attempt to current club membership, including links copied from another profile.
+export async function loadPuzzleMistakes(puzzleId: string, clubId: string): Promise<ReviewAttempt[]> {
     const rows = await prisma.puzzleAttempt.findMany({
-        where: { puzzleId, success: false, user: { role: "STUDENT" } },
+        where: { puzzleId, success: false, user: clubStudentsWhere(clubId) },
         select: { id: true, success: true, moveErrors: true, createdAt: true, user: { select: { name: true } } },
         orderBy: { createdAt: "desc" },
     });
