@@ -61,6 +61,7 @@ test('a Lichess PGN keeps headers, moves and comments without clock tags', () =>
 
 test('bare movetext, variations and a custom start position are handled', () => {
     const bare = viewer.parseGameInput('1. d4 d5 (1... Nf6 2. c4) 2. c4 *');
+    assert.deepEqual(Object.keys(bare.game.headers).filter(key => key !== 'Result'), [], 'placeholder roster tags such as Date "????.??.??" are dropped');
     assert.deepEqual(bare.game.moves.map(move => move.san), ['d4', 'd5', 'c4'], 'only the main line is shown');
 
     const fromFen = viewer.parseGameInput(`[SetUp "1"]

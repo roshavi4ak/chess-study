@@ -57,7 +57,8 @@ export function parseGameInput(input: string): ParseResult {
     }
 
     const history = chess.history({ verbose: true });
-    const headers = Object.fromEntries(Object.entries(chess.getHeaders()).filter(([, value]) => value && value !== "?"));
+    // chess.js fills missing roster tags with placeholders such as "?" and "????.??.??".
+    const headers = Object.fromEntries(Object.entries(chess.getHeaders()).filter(([, value]) => value && !/^[?.\s]*$/.test(value)));
     if (history.length === 0 && !headers.FEN) return { ok: false, reason: "invalid" };
 
     const comments = new Map(chess.getComments().map(({ fen, comment }) => [fen, cleanComment(comment)]));
