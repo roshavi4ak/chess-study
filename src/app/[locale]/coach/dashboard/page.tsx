@@ -3,7 +3,7 @@ import { clubStudentsWhere, getCoachContext, getViewer, isSiteAdmin } from "@/li
 import { redirect } from "next/navigation";
 import { getLocale, getTranslations } from "next-intl/server";
 import { Link } from "@/i18n/navigation";
-import { Activity, ArrowLeft, CheckCircle2, ChevronLeft, ChevronRight, GraduationCap, Users, AlertCircle, SearchX, School, ShieldCheck } from "lucide-react";
+import { Activity, ArrowLeft, CheckCircle2, ChevronLeft, ChevronRight, GraduationCap, MonitorPlay, Users, AlertCircle, SearchX, School, ShieldCheck } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { getCoachOverview } from "@/app/actions/assignments";
 import CoachDashboardFilters from "@/components/CoachDashboardFilters";
@@ -17,8 +17,8 @@ export default async function CoachDashboard({ searchParams }: { searchParams: P
     if (!coach) redirect(isSiteAdmin(viewer?.lichessId) ? "/admin/clubs" : "/dashboard");
 
     const filters = parseDashboardFilters(await searchParams);
-    const [t, h, c, locale, overview, roster, teams] = await Promise.all([
-        getTranslations("CoachDashboard"), getTranslations("CoachHomework"), getTranslations("Clubs"), getLocale(), getCoachOverview(),
+    const [t, h, c, nav, locale, overview, roster, teams] = await Promise.all([
+        getTranslations("CoachDashboard"), getTranslations("CoachHomework"), getTranslations("Clubs"), getTranslations("Navigation"), getLocale(), getCoachOverview(),
         prisma.user.findMany({
             where: clubStudentsWhere(coach.clubId),
             select: {
@@ -63,6 +63,7 @@ export default async function CoachDashboard({ searchParams }: { searchParams: P
                     <Link href="/coach/club" className="inline-flex items-center gap-2 rounded-lg border border-gray-200 bg-white px-3 py-2 text-sm font-medium text-gray-700 hover:bg-gray-50 dark:border-gray-700 dark:bg-gray-800 dark:text-gray-200 dark:hover:bg-gray-700"><School className="h-4 w-4" aria-hidden="true" />{c("myClub")}</Link>
                     <Link href="/coach/teams" className="inline-flex items-center gap-2 rounded-lg border border-gray-200 bg-white px-3 py-2 text-sm font-medium text-gray-700 hover:bg-gray-50 dark:border-gray-700 dark:bg-gray-800 dark:text-gray-200 dark:hover:bg-gray-700"><Users className="h-4 w-4" aria-hidden="true" />{h("manageTeams")}</Link>
                     <Link href="/coach/assignments" className="inline-flex items-center gap-2 rounded-lg border border-gray-200 bg-white px-3 py-2 text-sm font-medium text-gray-700 hover:bg-gray-50 dark:border-gray-700 dark:bg-gray-800 dark:text-gray-200 dark:hover:bg-gray-700"><GraduationCap className="h-4 w-4" aria-hidden="true" />{h("manageHomework")}</Link>
+                    <Link href="/watch" className="inline-flex items-center gap-2 rounded-lg border border-gray-200 bg-white px-3 py-2 text-sm font-medium text-gray-700 hover:bg-gray-50 dark:border-gray-700 dark:bg-gray-800 dark:text-gray-200 dark:hover:bg-gray-700"><MonitorPlay className="h-4 w-4" aria-hidden="true" />{nav("watchGame")}</Link>
                 </div>
             </header>
 

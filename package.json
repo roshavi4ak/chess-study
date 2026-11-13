@@ -22,7 +22,8 @@
     "test:practical-training": "node --test scripts/test-practical-training.cjs scripts/test-practical-training-ui.cjs",
     "test:club-games": "node --test scripts/test-solo-chess.cjs scripts/test-notation-trainer.cjs scripts/test-team-goals.cjs",
     "test:challenges": "node --test scripts/test-team-goals.cjs scripts/test-challenge-ui.cjs",
-    "test:challenges:db": "node --test scripts/test-challenge-persistence.cjs"
+    "test:challenges:db": "node --test scripts/test-challenge-persistence.cjs",
+    "test:game-viewer": "node --test scripts/test-game-viewer.cjs"
   },
   "dependencies": {
     "@auth/prisma-adapter": "^2.11.1",
