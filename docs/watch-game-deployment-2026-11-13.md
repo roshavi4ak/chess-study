@@ -23,7 +23,7 @@ Backup: `/srv/sites/shah.belovezem.com/backups/20261113-watch-game/chessstudy-be
 - Staging and live HTTPS checks passed in English and Bulgarian: public pages, the watch page, the coach dashboard link, the activity option on the homework form, four existing homework edit forms, signed-out protection and all 23 linked JavaScript/CSS assets. Checks used the existing coach session and submitted nothing.
 - The live Bulgarian watch page loaded a PGN in the browser; navigation and the Lichess link worked. The app is healthy with zero restarts.
 
-Known after deployment: a PGN without a Date tag shows `????` in the info line (chess.js placeholder). Fixed in a later commit; not yet deployed at the time of writing.
+Follow-up fix: a PGN without a Date tag showed `????` in the info line (chess.js placeholder). Commit `dec7eb1` was deployed the same way as build `ZATRJ_w_B_fr5Dz2xKq4S` at 12:56:11 UTC (two overlaid files, all 386 tests and the same staging/live checks passed, app healthy with zero restarts, no schema change). Its directory is `/srv/sites/shah.belovezem.com/watch-fix-20261113`; its `release-before` is the watch game build above.
 
 ## Recovery
 
