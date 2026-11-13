@@ -114,6 +114,8 @@ export default async function StudentProfilePage({ params }: { params: Promise<{
         ? tHomework("practiceGoal", { count: item.target, practice: item.practiceName ?? "?" })
         : item.kind === "LEVEL"
             ? tHomework("levelGoal", { level: item.tag ? levelName(item.tag) : "?" })
+            : item.kind === "ACTIVITY"
+                ? tHomework("activityGoal", { count: item.target, activity: tHomework(`activity_${item.tag}`) })
             : tHomework("puzzleGoal", { count: item.target, theme: item.tag ? theme(item.tag) : "?" });
 
     const timelineText = (event: TimelineEvent) => {

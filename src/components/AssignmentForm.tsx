@@ -5,6 +5,7 @@ import { useRouter } from "next/navigation";
 import { useLocale, useTranslations } from "next-intl";
 import { createAssignment, updateAssignment, type AssignmentInput } from "@/app/actions/assignments";
 import { Link } from "@/i18n/navigation";
+import { HOMEWORK_ACTIVITIES, isHomeworkActivity } from "@/lib/assignments";
 import { CURRICULUM } from "@/lib/curriculum";
 
 interface AssignmentFormProps {
@@ -19,7 +20,7 @@ interface AssignmentFormProps {
     initialData?: AssignmentInput & { id: string };
 }
 
-const DEFAULT_TARGET: Record<AssignmentInput["kind"], number> = { PRACTICE: 5, PUZZLE_THEME: 10, LEVEL: 1 };
+const DEFAULT_TARGET: Record<AssignmentInput["kind"], number> = { PRACTICE: 5, PUZZLE_THEME: 10, LEVEL: 1, ACTIVITY: 3 };
 
 const fieldClass = "w-full rounded-lg border border-gray-300 dark:border-gray-600 bg-white dark:bg-gray-900 px-3 py-2 text-sm";
 
@@ -36,6 +37,7 @@ export default function AssignmentForm({ students, practices, tags, defaultDueOn
     const [studentId, setStudentId] = useState(initialData?.studentId ?? fixedStudentId ?? "");
     const [practiceId, setPracticeId] = useState(initial?.practiceId ?? practices[0]?.id ?? "");
     const [tag, setTag] = useState(initial?.kind === "PUZZLE_THEME" && initial.tag ? initial.tag : tags[0] ?? "");
+    const [activity, setActivity] = useState(isHomeworkActivity(initial?.tag) && initial?.kind === "ACTIVITY" ? initial.tag : "STREAK");
     const [levelId, setLevelId] = useState(initial?.kind === "LEVEL" && initial.tag ? initial.tag : CURRICULUM[0].id);
     const [target, setTarget] = useState(initial?.target ?? DEFAULT_TARGET[initial?.kind ?? "PRACTICE"]);
     const [dueOn, setDueOn] = useState(initialData?.dueOn ?? defaultDueOn);
@@ -48,7 +50,7 @@ export default function AssignmentForm({ students, practices, tags, defaultDueOn
         setSaved(false);
         startTransition(async () => {
             try {
-                const input = { studentId: studentId || null, kind, practiceId, tag: kind === "LEVEL" ? levelId : tag, target, dueOn, note };
+                const input = { studentId: studentId || null, kind, practiceId, tag: kind === "LEVEL" ? levelId : kind === "ACTIVITY" ? activity : tag, target, dueOn, note };
                 if (initialData) {
                     await updateAssignment(initialData.id, input);
                     router.push(`/${locale}/coach/assignments`);
@@ -96,6 +98,10 @@ export default function AssignmentForm({ students, practices, tags, defaultDueOn
                             <input type="radio" checked={kind === "LEVEL"} onChange={() => chooseKind("LEVEL")} />
                             {t("kindLevel")}
                         </label>
+                        <label className="flex items-center gap-2">
+                            <input type="radio" checked={kind === "ACTIVITY"} onChange={() => chooseKind("ACTIVITY")} />
+                            {t("kindActivity")}
+                        </label>
                     </div>
                 </fieldset>
 
@@ -117,6 +123,13 @@ export default function AssignmentForm({ students, practices, tags, defaultDueOn
                             ))}
                         </select>
                     </label>
+                ) : kind === "ACTIVITY" ? (
+                    <label className="space-y-1 text-sm font-medium">
+                        <span>{t("activity")}</span>
+                        <select value={activity} onChange={e => { if (isHomeworkActivity(e.target.value)) setActivity(e.target.value); }} className={fieldClass}>
+                            {Object.keys(HOMEWORK_ACTIVITIES).map(item => <option key={item} value={item}>{t(`activity_${item}`)}</option>)}
+                        </select>
+                    </label>
                 ) : (
                     <label className="space-y-1 text-sm font-medium">
                         <span>{t("theme")}</span>
@@ -128,7 +141,7 @@ export default function AssignmentForm({ students, practices, tags, defaultDueOn
 
                 {kind !== "LEVEL" && (
                     <label className="space-y-1 text-sm font-medium">
-                        <span>{kind === "PRACTICE" ? t("targetLines") : t("targetPuzzles")}</span>
+                        <span>{kind === "PRACTICE" ? t("targetLines") : kind === "ACTIVITY" ? t("targetSessions") : t("targetPuzzles")}</span>
                         <input type="number" min={1} max={50} value={target} onChange={e => setTarget(Number(e.target.value))} className={fieldClass} required />
                     </label>
                 )}

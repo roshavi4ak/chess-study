@@ -190,6 +190,16 @@ const themeProgress = getAssignmentProgress(themeHomework, [], [
     puzzle(true, ['fork', 'pin'], '2026-10-13'), puzzle(true, ['fork'], '2026-10-13', 14), puzzle(true, ['pin'], '2026-10-13'),
 ], '2026-10-20');
 assert.deepEqual([themeProgress.done, themeProgress.complete, themeProgress.overdue], [2, true, false]);
+const activityHomework = { ...homework, kind: 'ACTIVITY', practiceId: null, tag: 'BOT_GAME', target: 2 };
+const sessions = [
+    { kind: 'BOT_GAME', createdAt: at('2026-10-11'), won: true },
+    { kind: 'BOT_GAME', createdAt: at('2026-10-12', 11), won: false },
+    { kind: 'STREAK', createdAt: at('2026-10-13'), won: null },
+    { kind: 'BOT_GAME', createdAt: at('2026-10-13'), won: true },
+];
+const activityProgress = getAssignmentProgress(activityHomework, [], [], '2026-10-16', sessions);
+assert.deepEqual([activityProgress.done, activityProgress.complete, activityProgress.overdue], [2, true, false]);
+assert.equal(getAssignmentProgress({ ...activityHomework, tag: 'NOTATION' }, [], [], '2026-10-16', sessions).overdue, true);
 assert.equal(isVisibleToStudent(homework, '2026-10-15'), true);
 assert.equal(isVisibleToStudent(homework, '2026-10-16'), false);
 

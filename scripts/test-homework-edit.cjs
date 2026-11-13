@@ -124,3 +124,15 @@ test('changing homework type, target and audience normalizes task fields without
     assert.equal(row.target, 1);
     assert.equal(row.practiceId, null);
 });
+
+
+test('activity homework validates and preserves the chosen activity', async () => {
+    await actions.updateAssignment('homework', { ...initialData, kind: 'ACTIVITY', tag: 'NOTATION', target: 4 });
+    assert.equal(row.kind, 'ACTIVITY');
+    assert.equal(row.tag, 'NOTATION');
+    assert.equal(row.target, 4);
+    assert.equal(row.practiceId, null);
+    const original = structuredClone(row);
+    await assert.rejects(actions.updateAssignment('homework', { ...initialData, kind: 'ACTIVITY', tag: 'INVALID' }), /Choose an activity/);
+    assert.deepEqual(row, original);
+});

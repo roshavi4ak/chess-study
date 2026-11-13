@@ -2,7 +2,7 @@
 
 import { prisma } from "@/lib/db";
 import { revalidatePath } from "next/cache";
-import { getAssignmentProgress, type AssignmentProgress, type AssignmentRecord } from "@/lib/assignments";
+import { getAssignmentProgress, isHomeworkActivity, type AssignmentProgress, type AssignmentRecord } from "@/lib/assignments";
 import { isSkillTag } from "@/lib/dailyMission";
 import { loadProgressHistory, puzzleHistoryStart, toAssignmentRecord } from "@/lib/progressHistory";
 import { addDays, sofiaDay } from "@/lib/reviewSchedule";
@@ -16,7 +16,7 @@ const MAX_TARGET = 50;
 
 export interface AssignmentInput {
     studentId: string | null;
-    kind: "PRACTICE" | "PUZZLE_THEME" | "LEVEL";
+    kind: "PRACTICE" | "PUZZLE_THEME" | "LEVEL" | "ACTIVITY";
     practiceId?: string;
     tag?: string;
     target: number;
@@ -32,7 +32,7 @@ export async function createAssignment(input: AssignmentInput) {
 }
 
 async function assignmentData(input: AssignmentInput, clubId: string, originalDueOn?: string) {
-    if (!["PRACTICE", "PUZZLE_THEME", "LEVEL"].includes(input.kind)) throw new Error("Invalid homework type");
+    if (!["PRACTICE", "PUZZLE_THEME", "LEVEL", "ACTIVITY"].includes(input.kind)) throw new Error("Invalid homework type");
     const target = input.kind === "LEVEL" ? 1 : Math.round(input.target);
     if (!Number.isFinite(target) || target < 1 || target > MAX_TARGET) throw new Error("Invalid target");
     const dueOn = new Date(`${input.dueOn}T00:00:00Z`);
@@ -40,6 +40,7 @@ async function assignmentData(input: AssignmentInput, clubId: string, originalDu
     if (input.kind === "PRACTICE" && !input.practiceId) throw new Error("Choose a practice");
     if (input.kind === "PRACTICE" && !(await prisma.practice.findUnique({ where: { id: input.practiceId }, select: { id: true } }))) throw new Error("Unknown practice");
     if (input.kind === "PUZZLE_THEME" && !input.tag) throw new Error("Choose a puzzle theme");
+    if (input.kind === "ACTIVITY" && !isHomeworkActivity(input.tag)) throw new Error("Choose an activity");
     if (input.kind === "LEVEL" && !(input.tag && findCurriculumLevel(input.tag))) throw new Error("Choose a level");
     if (input.studentId && !(await isStudentOfClub(clubId, input.studentId))) throw new Error("Unknown student");
 

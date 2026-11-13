@@ -48,6 +48,8 @@ export default async function CoachAssignmentsPage() {
                         ? t("practiceGoal", { count: assignment.target, practice: assignment.practiceName ?? "?" })
                         : assignment.kind === "LEVEL"
                             ? t("levelGoal", { level: level ? tLevels("levelName", { group: tLevels(`group_${level.group}`), number: level.number }) : "?" })
+                            : assignment.kind === "ACTIVITY"
+                                ? t("activityGoal", { count: assignment.target, activity: t(`activity_${assignment.tag}`) })
                             : t("puzzleGoal", { count: assignment.target, theme: assignment.tag && tCategories.has(assignment.tag) ? tCategories(assignment.tag) : assignment.tag ?? "?" });
                     const finished = assignment.progress.filter(entry => entry.complete).length;
                     const past = assignment.dueOn < overview.today;

@@ -1,9 +1,25 @@
 import { levelKey } from "./curriculum";
 import { isCompletion, type PlaySessionRecord, type PracticeAttemptRecord, type PuzzleAttemptRecord } from "./dailyMission";
 
+export const HOMEWORK_ACTIVITIES = {
+    STREAK: "/fun/streak",
+    COORDINATES: "/fun/coordinates",
+    BOT_GAME: "/play/bots",
+    SOLO_CHESS: "/fun/solo",
+    NOTATION: "/fun/notation",
+    LEVEL_PRACTICE: "/levels",
+    MINIGAME: "/games",
+    RACE: "/race",
+    DUEL: "/race",
+} as const;
+
+export function isHomeworkActivity(tag: string | null | undefined): tag is keyof typeof HOMEWORK_ACTIVITIES {
+    return !!tag && Object.prototype.hasOwnProperty.call(HOMEWORK_ACTIVITIES, tag);
+}
+
 export interface AssignmentRecord {
     id: string;
-    kind: "PRACTICE" | "PUZZLE_THEME" | "LEVEL";
+    kind: "PRACTICE" | "PUZZLE_THEME" | "LEVEL" | "ACTIVITY";
     studentId: string | null;
     practiceId: string | null;
     practiceName: string | null;
@@ -37,6 +53,8 @@ export function getAssignmentProgress(
         done = lines.size;
     } else if (assignment.kind === "LEVEL") {
         done = playSessions.some(session => session.kind === "LEVEL_TEST" && session.won && session.key === levelKey(assignment.tag ?? "") && session.createdAt.getTime() >= since) ? 1 : 0;
+    } else if (assignment.kind === "ACTIVITY") {
+        done = playSessions.filter(session => session.kind === assignment.tag && session.createdAt.getTime() >= since).length;
     } else {
         done = puzzleAttempts
             .filter(attempt => assignment.tag && attempt.tags.includes(assignment.tag) && attempt.createdAt.getTime() >= since)

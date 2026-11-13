@@ -336,6 +336,7 @@ enum AssignmentKind {
   PRACTICE // Complete `target` different lines of a practice
   PUZZLE_THEME // Try `target` puzzles with a theme tag
   LEVEL // Pass the test of the curriculum level in `tag` (target is always 1)
+  ACTIVITY // Complete recorded activity sessions; tag identifies the activity
 }
 
 // Homework a coach sets for one student, or for every student of the club when studentId is null.
