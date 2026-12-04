@@ -50,6 +50,7 @@ function playActions({ mine = [], week = [], allTime = [], fail = false } = {}) 
         '@/lib/puzzleQueries': {},
         '@/lib/reviewSchedule': { ...schedule, weekDays: () => days },
         '@/lib/leaderboardExclusions': { getExcludedLichessIds: async () => ['excluded'] },
+        '@/lib/gameRecordId': loadSource('../src/lib/gameRecordId.ts'),
     });
 }
 
