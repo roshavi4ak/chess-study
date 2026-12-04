@@ -1,6 +1,6 @@
 /* eslint-disable @typescript-eslint/no-require-imports -- Real React and chess rules with isolated persistence. */
 const assert = require('node:assert/strict');
-const { test, beforeEach, afterEach } = require('node:test');
+const { test, before, beforeEach, afterEach } = require('node:test');
 const { JSDOM } = require('jsdom');
 const dom = new JSDOM('<!doctype html><html><body></body></html>', { url: 'http://localhost/en/puzzles/test' });
 for (const key of ['window', 'self', 'document', 'navigator', 'HTMLElement', 'Node', 'Event']) Object.defineProperty(globalThis, key, { configurable: true, value: dom.window[key] });
@@ -23,6 +23,12 @@ function board({ options }) {
     return React.createElement('div', { 'data-testid': options.id, 'data-position': options.position, 'data-arrows': JSON.stringify(options.arrows ?? []) },
         game.moves({ verbose: true }).map(move => React.createElement('button', { key: move.lan, onClick: () => options.onPieceDrop?.({ sourceSquare: move.from, targetSquare: move.to }) }, move.lan)));
 }
+const chessboard = { Chessboard: board };
+let installedChessboard;
+before(async () => {
+    installedChessboard = await import('react-chessboard');
+    chessboard.defaultPieces = installedChessboard.defaultPieces;
+});
 const prisma = {
     user: {
         findUnique: async () => ({ ratingPuzzle: 1500, puzzleRd: 350, puzzleVolatility: 0.06 }),
@@ -48,7 +54,7 @@ const load = sourceLoader({
     'next/cache': { revalidatePath() {} },
     'next/navigation': { notFound: () => { throw new Error('NOT_FOUND'); }, redirect: () => { throw new Error('REDIRECT'); } },
     'next-intl/server': { getLocale: async () => locale, getTranslations: async namespace => createTranslator({ locale, messages: messages[locale], namespace }) },
-    'react-chessboard': { Chessboard: board },
+    'react-chessboard': chessboard,
     '@/components/MoveConsequence': () => null,
     '@/hooks/useActivityChessnut': { useActivityChessnut: () => ({ enabled: false, ready: true }) },
     './ActivityBoardPanel': () => null,
@@ -173,9 +179,9 @@ for (const language of ['en', 'bg']) test(`${language}: the review board jumps t
 });
 
 test('the actual puzzle solver accepts an alternative final checkmate without recording a mistake', async () => {
-    render(wrap(React.createElement(Solver, { id: 'mate', name: 'Mate', fen: '6k1/5Q2/6K1/8/8/8/8/8 b - - 0 36', solution: 'g8h8 f7g7' })));
+    render(wrap(React.createElement(Solver, { id: 'mate', name: 'Mate', fen: '6k1/5Q2/6K1/8/8/8/8/R7 b - - 0 36', solution: 'g8h8 f7g7' })));
     await waitFor(() => assert.equal(new Chess(screen.getByTestId('puzzle-solver').getAttribute('data-position')).turn(), 'w'));
-    await drop('f7f8');
+    await drop('a1a8');
     await waitFor(() => assert.equal(requests.length, 1));
     assert.equal(JSON.parse(requests[0].body).success, true);
     assert.deepEqual(JSON.parse(requests[0].body).moveErrors, []);
@@ -246,12 +252,12 @@ test('level exercises accept an alternate final mate even in an endgame theme', 
 
 for (const language of ['en', 'bg']) test(`${language}: opening practice accepts an alternative final mate and shows the actual move on replay`, async () => {
     locale = language;
-    const before = '7k/5Q2/6K1/8/8/8/8/8 w - - 0 37';
+    const before = '7k/5Q2/6K1/8/8/8/8/R7 w - - 0 37';
     const stored = new Chess(before); stored.move('Qg7#');
     const leaf = { id: 'mate-leaf', fen: stored.fen(), move: 'f7g7', children: [], notes: null, lineNumber: 1 };
     const tree = { id: 'mate-root', fen: before, move: null, children: [leaf], notes: null };
     const loadPractice = sourceLoader({
-        'react-chessboard': { Chessboard: board },
+        'react-chessboard': chessboard,
         '@/hooks/useChessnutBoard': { useChessnutBoard: () => ({ enabled: false }) },
         '@/components/ChessnutBoardPanel': () => null,
         '@/components/WhyQuestionCard': () => null,
@@ -261,13 +267,13 @@ for (const language of ['en', 'bg']) test(`${language}: opening practice accepts
     const Practice = loadPractice('src/components/PracticeSession.tsx').default;
     render(wrap(React.createElement(Practice, { practice: { id: 'mate-practice', name: 'Mate ending', description: null, playerColor: 'WHITE', creatorName: 'Coach', tree },
         initialProgress: [{ nodeId: leaf.id, status: 'PERFECT', attempts: 1, perfectCount: 1 }] })));
-    await act(async () => fireEvent.click(within(screen.getByTestId('practice-session-board')).getByRole('button', { name: 'f7f8' })));
+    await act(async () => fireEvent.click(within(screen.getByTestId('practice-session-board')).getByRole('button', { name: 'a1a8' })));
     await waitFor(() => assert.equal(writes.length, 1));
     assert.equal(writes[0].hadWrongMoves, false);
     assert.equal(writes[0].mistakes, 0);
-    assert.equal(writes[0].finalMove, 'f7f8');
+    assert.equal(writes[0].finalMove, 'a1a8');
     assert.equal(writes[0].nodeId, leaf.id);
-    const actual = new Chess(before); actual.move('Qf8#');
+    const actual = new Chess(before); actual.move('Ra8#');
     assert.equal(screen.getByTestId('practice-session-board').getAttribute('data-position'), actual.fen());
     fireEvent.click(screen.getByRole('button', { name: messages[locale].Practice.previousMove }));
     assert.equal(screen.getByTestId('practice-session-board').getAttribute('data-position'), before);
@@ -275,8 +281,110 @@ for (const language of ['en', 'bg']) test(`${language}: opening practice accepts
     assert.equal(screen.getByTestId('practice-session-board').getAttribute('data-position'), actual.fen());
 });
 
+test('opening practice records the selected promotion piece in the final move', async () => {
+    const fen = '7k/P7/8/8/8/8/8/7K w - - 0 1';
+    const promoted = new Chess(fen); promoted.move('a8=N');
+    const leaf = { id: 'promotion-leaf', fen: promoted.fen(), move: 'a7a8n', children: [], notes: null, lineNumber: 1 };
+    const tree = { id: 'promotion-root', fen, move: null, children: [leaf], notes: null };
+    const loadPractice = sourceLoader({
+        'react-chessboard': chessboard,
+        '@/hooks/useChessnutBoard': { useChessnutBoard: () => ({ enabled: false }) },
+        '@/components/ChessnutBoardPanel': () => null,
+        '@/components/WhyQuestionCard': () => null,
+        '@/i18n/navigation': { Link: ({ href, children }) => React.createElement('a', { href }, children) },
+        '@/app/actions/progress': { saveLineProgress: async input => { writes.push(input); } },
+    });
+    const Practice = loadPractice('src/components/PracticeSession.tsx').default;
+    render(wrap(React.createElement(Practice, {
+        practice: { id: 'promotion-practice', name: 'Promotion ending', description: null, playerColor: 'WHITE', creatorName: null, tree },
+        initialProgress: [],
+    })));
+    const practiceBoard = screen.getByTestId('practice-session-board');
+    fireEvent.click(within(practiceBoard).getByRole('button', { name: 'a7a8q' }));
+    assert.equal(practiceBoard.dataset.position, fen);
+    assert.equal(writes.length, 0);
+    await act(async () => fireEvent.click(screen.getByRole('button', { name: 'Knight' })));
+    assert.equal(screen.getByTestId('practice-session-board').dataset.position, promoted.fen());
+    assert.equal(writes.length, 1);
+    assert.equal(writes[0].finalMove, 'a7a8n');
+    assert.equal(writes[0].mistakes, 0);
+});
+
+test('the PGN opening board starts from its setup position and accepts a tapped rook promotion', async () => {
+    const game = new Chess('7k/P7/8/8/8/8/8/7K w - - 0 1');
+    game.move('a8=R+');
+    const Opening = sourceLoader({ 'react-chessboard': installedChessboard })('src/components/OpeningViewer.tsx').default;
+    const view = render(wrap(React.createElement(Opening, { pgn: game.pgn() })));
+    const a7 = view.container.querySelector('[data-square="a7"] [data-piece="wP"]');
+    assert(a7, 'The pawn is shown in the PGN starting position');
+    fireEvent.click(a7);
+    fireEvent.click(view.container.querySelector('[data-square="a8"]'));
+    fireEvent.click(screen.getByRole('button', { name: 'Rook' }));
+    assert(screen.getByText('✓ Opening complete!'));
+    await waitFor(() => assert(view.container.querySelector('[data-square="a8"] [data-piece="wR"]')));
+});
+
+test('the PGN opening accepts a different piece delivering the final mate and keeps that position on replay', () => {
+    const fen = '7k/1p3Q2/6K1/8/8/8/8/R7 w - - 0 1';
+    const line = new Chess(fen);
+    line.move('Ra2');
+    line.move('b6');
+    const beforeMate = line.fen();
+    line.move('Qg7#');
+    const alternate = new Chess(beforeMate);
+    alternate.move('Ra8#');
+    const events = [];
+    const Opening = sourceLoader({
+        'react-chessboard': chessboard,
+        '@/lib/recordStudentActivity': { recordStudentActivity: input => events.push(input) },
+    })('src/components/OpeningViewer.tsx').default;
+    render(wrap(React.createElement(Opening, { openingId: 'opening-mate', pgn: line.pgn() })));
+    const openingBoard = screen.getByTestId('opening-viewer');
+    const play = uci => fireEvent.click(within(openingBoard).getByRole('button', { name: uci }));
+    play('a1a8');
+    assert.equal(openingBoard.dataset.position, fen, 'Earlier moves must follow the line');
+    play('a1a2');
+    play('b7b6');
+    assert.equal(openingBoard.dataset.position, beforeMate);
+    play('a2a3');
+    assert.equal(openingBoard.dataset.position, beforeMate, 'A non-mating move cannot replace the final mate');
+    play('a2a8');
+    assert.equal(openingBoard.dataset.position, alternate.fen());
+    assert(screen.getByText('✓ Opening complete!'));
+    assert.deepEqual(events, [{ action: 'openingComplete', subject: 'opening-mate' }]);
+    fireEvent.click(screen.getByTitle('Previous move'));
+    assert.equal(openingBoard.dataset.position, beforeMate);
+    fireEvent.click(screen.getByTitle('Next move'));
+    assert.equal(openingBoard.dataset.position, alternate.fen());
+    assert.equal(events.length, 1);
+});
+
+test('the contest reports a wrong queen promotion and accepts the knight on retry', async () => {
+    const Contest = load('src/components/ContestPuzzleBoard.tsx').default;
+    const fen = '7k/P7/8/8/8/8/8/7K b - - 0 1';
+    const setup = new Chess(fen); setup.move('Kg8');
+    const mistakes = [];
+    let solved = 0;
+    render(wrap(React.createElement(Contest, {
+        fen, solution: 'h8g8 a7a8n', onMistake: mistake => mistakes.push(mistake), onSolved: () => solved++,
+    })));
+    const contestBoard = screen.getByTestId('contest-puzzle');
+    await waitFor(() => assert.equal(contestBoard.dataset.position, setup.fen()));
+    const dropPawn = () => fireEvent.click(within(contestBoard).getByRole('button', { name: 'a7a8q' }));
+    dropPawn();
+    assert.deepEqual(mistakes, []);
+    fireEvent.click(screen.getByRole('button', { name: 'Queen' }));
+    assert.deepEqual(mistakes, [{ ply: 1, fen: setup.fen(), played: 'a7a8q', expected: 'a7a8n' }]);
+    assert.equal(contestBoard.dataset.position, setup.fen());
+    dropPawn();
+    fireEvent.click(screen.getByRole('button', { name: 'Knight' }));
+    await waitFor(() => assert.equal(solved, 1));
+    assert.equal(new Chess(contestBoard.dataset.position).get('a8').type, 'n');
+    assert.equal(mistakes.length, 1);
+});
+
 test('the server accepts an alternate terminal opening checkmate, rejects non-mates and non-terminal substitutions', async () => {
-    const before = '7k/5Q2/6K1/8/8/8/8/8 w - - 0 37';
+    const before = '7k/5Q2/6K1/8/8/8/8/R7 w - - 0 37';
     let children = [];
     const loadProgress = sourceLoader({
         '@/auth': { auth: async () => session }, 'next/cache': { revalidatePath() {} },
@@ -287,10 +395,10 @@ test('the server accepts an alternate terminal opening checkmate, rejects non-ma
         } },
     });
     const { saveLineProgress } = loadProgress('src/app/actions/progress.ts');
-    const input = { practiceId: 'p', nodeId: 'leaf', hadWrongMoves: false, completed: true, coachNotesVisible: false, finalMove: 'f7f8' };
+    const input = { practiceId: 'p', nodeId: 'leaf', hadWrongMoves: false, completed: true, coachNotesVisible: false, finalMove: 'a1a8' };
     await saveLineProgress(input);
     assert.equal(writes[0].status, 'PERFECT');
-    assert.equal(writes[0].finalMove, 'f7f8');
+    assert.equal(writes[0].finalMove, 'a1a8');
     await assert.rejects(saveLineProgress({ ...input, finalMove: 'f7f6' }), /Invalid final move/);
     children = [{ id: 'continuation' }];
     await assert.rejects(saveLineProgress(input), /Unknown practice line/);
@@ -317,7 +425,7 @@ test('student timelines and recent puzzle rows link to the specific recorded att
             practiceAttempt: { findMany: async () => [] },
             puzzleAttempt: { findMany: async () => [{ id: 'exact-puzzle-attempt', success: false, points: -10, createdAt: at, puzzle }] },
             playSession: { findMany: async () => [{ id: 'exact-level-attempt', kind: 'LEVEL_TEST', key: 'level:pawn-1', score: 4, won: false, details: null, createdAt: at }] },
-            openingProgress: { findMany: async () => [] }, gameRecord: { findMany: async () => [] }, assignment: { findMany: async () => [] },
+            openingProgress: { findMany: async () => [] }, gameRecord: { findMany: async () => [], count: async () => 0 }, assignment: { findMany: async () => [] },
             leagueMembership: { findUnique: async () => null }, practice: { findMany: async () => [] },
         } },
         '@/lib/levelProgress': { loadLevel: async () => ({ currentId: 'pawn-1', currentIndex: 0, passed: [], kingPasses: 0, kingRating: 1000, best: {} }) },
@@ -326,7 +434,7 @@ test('student timelines and recent puzzle rows link to the specific recorded att
     assert.equal(profile.recentPuzzles[0].attemptId, 'exact-puzzle-attempt');
     assert.deepEqual(profile.timeline.map(event => event.id).sort(), ['exact-level-attempt', 'exact-puzzle-attempt']);
     const loadPage = sourceLoader({
-        '@/lib/studentProfile': { loadStudentProfile: async () => profile },
+        '@/lib/studentProfile': { GAMES_PAGE_SIZE: 30, loadStudentProfile: async () => profile },
         '@/lib/attemptReview': { activityReviewHref: (id, kind, attemptId) => `/coach/students/${id}/activity/${kind}/${attemptId}` },
         '@/lib/clubAccess': { getCoachContext: async () => coach },
         '@/app/actions/assignments': { getAssignmentOptions: async () => ({ practices: [], tags: [] }) },
@@ -336,7 +444,9 @@ test('student timelines and recent puzzle rows link to the specific recorded att
         'next-intl/server': { getLocale: async () => locale, getTranslations: async namespace => createTranslator({ locale, messages: messages[locale], namespace }) },
         'next/navigation': { notFound() { throw new Error('NOT_FOUND'); }, redirect() { throw new Error('REDIRECT'); } },
     });
-    const page = await loadPage('src/app/[locale]/coach/students/[id]/page.tsx').default({ params: Promise.resolve({ id: 'student' }) });
+    const page = await loadPage('src/app/[locale]/coach/students/[id]/page.tsx').default({
+        params: Promise.resolve({ id: 'student' }), searchParams: Promise.resolve({}),
+    });
     const { container } = render(wrap(page));
     const timelineLinks = [...container.querySelectorAll('#timeline ol a')];
     assert.equal(timelineLinks.length, 2);

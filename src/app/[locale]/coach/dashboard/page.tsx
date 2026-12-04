@@ -10,6 +10,7 @@ import CoachDashboardFilters from "@/components/CoachDashboardFilters";
 import CoachDashboardStudents, { type DashboardStudent } from "@/components/CoachDashboardStudents";
 import { dashboardHref, dashboardPagination, DASHBOARD_PAGE_SIZE, filterDashboardStudents, needsAttention, parseDashboardFilters, type DashboardParams } from "@/lib/coachDashboard";
 import { loadDashboardActivity, loadDashboardTeams, type DashboardActivity } from "@/lib/coachDashboardData";
+import { activityKinds, type ActivityKind } from "@/lib/studentActivity";
 
 export default async function CoachDashboard({ searchParams }: { searchParams: Promise<DashboardParams> }) {
     const viewer = await getViewer();
@@ -43,7 +44,9 @@ export default async function CoachDashboard({ searchParams }: { searchParams: P
     const visible = filters.view === "attention" ? matching.filter(needsAttention).sort((a, b) =>
         b.homework.filter(item => item.overdue).length - a.homework.filter(item => item.overdue).length
         || b.summary.backlog - a.summary.backlog) : matching;
-    const history = filters.view === "activity" ? await loadDashboardActivity(filters, scoped.map(student => student.id)) : null;
+    const activityLabels = Object.fromEntries(activityKinds.map(kind => [kind, t(`activityTypes.${kind}`)])) as Record<ActivityKind, string>;
+    const history = filters.view === "activity"
+        ? await loadDashboardActivity(filters, scoped.map(student => student.id), coach.clubId, activityLabels) : null;
     const total = history?.total ?? visible.length;
     const pagination = history?.pagination ?? dashboardPagination(total, filters.page);
     const pageStudents = visible.slice(pagination.skip, pagination.skip + DASHBOARD_PAGE_SIZE);
@@ -101,30 +104,54 @@ export default async function CoachDashboard({ searchParams }: { searchParams: P
 }
 
 async function DashboardHistory({ rows, locale }: { rows: DashboardActivity[]; locale: string }) {
-    const t = await getTranslations("CoachDashboard");
+    const [t, bots, endgames, worlds, games, defense] = await Promise.all([
+        getTranslations("CoachDashboard"), getTranslations("Bots"), getTranslations("Endgames"),
+        getTranslations("MiniGames"), getTranslations("GameHistory"), getTranslations("DefenseLevels"),
+    ]);
     const date = new Intl.DateTimeFormat(locale, { day: "numeric", month: "short", year: "numeric", timeZone: "Europe/Sofia" });
     const time = new Intl.DateTimeFormat(locale, { hour: "2-digit", minute: "2-digit", timeZone: "Europe/Sofia" });
     const student = (item: DashboardActivity) => <Link href={`/coach/students/${item.userId}`} prefetch={false} className="text-sm font-semibold text-gray-900 hover:underline dark:text-white">{item.studentName ?? t("unnamedStudent")}</Link>;
-    const name = (item: DashboardActivity) => <Link href={item.kind === "puzzle" ? `/puzzles/${encodeURIComponent(item.activityId)}` : `/practices/${item.activityId}`} prefetch={false} className="break-words text-sm font-medium text-blue-600 hover:underline dark:text-blue-400">{item.activityName}</Link>;
-    const kind = (item: DashboardActivity) => <span className="text-xs text-gray-500 dark:text-gray-400">{item.kind === "puzzle" ? t("puzzle") : t("practice")}{item.rating !== null && ` · ${t("rating")}: ${item.rating}`}</span>;
+    const name = (item: DashboardActivity) => {
+        const subject = item.subject?.replace(/^(bot|endgame|mini|solo|level|defense:level):/, "") ?? "";
+        let label = item.activityName;
+        if (!label && item.kind === "bot" && bots.has(`${subject}Name`)) label = bots(`${subject}Name`);
+        if (!label && item.kind === "lichess" && /^[1-8]$/.test(subject)) label = games("lichessAi", { level: subject });
+        if (!label && item.kind === "endgame" && endgames.has(`${subject}.title`)) label = endgames(`${subject}.title`);
+        if (!label && item.kind === "defense" && /^(?:[1-9]|10)$/.test(subject)) label = defense("level", { level: subject });
+        if (!label && item.kind === "minigame" && worlds.has(`${subject}Name`)) label = worlds(`${subject}Name`);
+        label ??= (item.source === "event" && item.page && !subject ? t(`pageNames.${item.page}`) : null)
+            ?? (subject && !/^(race|tournament):/.test(subject) ? subject : t(`activityTypes.${item.kind}`));
+        const profile = `/coach/students/${item.userId}`;
+        let href = null;
+        if (item.reviewId) {
+            if (item.source === "game") href = `${profile}/games/${item.reviewId}`;
+            else if (item.source === "race") href = `/race/contest/${item.reviewId}`;
+            else href = `${profile}/activity/${item.source}/${item.reviewId}`;
+        } else if (item.page && item.kind !== "site") {
+            href = subject ? `${item.page}/${encodeURIComponent(subject)}` : item.page;
+        }
+        return href
+            ? <Link href={href} prefetch={false} className="break-words text-sm font-medium text-blue-600 hover:underline dark:text-blue-400">{label}</Link>
+            : <span className="break-words text-sm font-medium text-gray-900 dark:text-white">{label}</span>;
+    };
+    const kind = (item: DashboardActivity) => <span className="text-xs text-gray-500 dark:text-gray-400">
+        {t(`activityTypes.${item.kind}`)}{item.rating !== null && ` · ${t("rating")} ${item.rating}`}{item.score !== null && ` · ${t("score", { score: item.score })}`}
+    </span>;
     const timestamp = (item: DashboardActivity) => <time dateTime={item.createdAt.toISOString()} className="whitespace-nowrap text-xs text-gray-500 dark:text-gray-400">{date.format(item.createdAt)}<span className="ml-2 text-gray-400">{time.format(item.createdAt)}</span></time>;
     return <>
-        <div className="hidden overflow-x-auto md:block"><table className="w-full text-left text-sm"><thead className="bg-gray-50 text-xs text-gray-500 dark:bg-gray-900/50 dark:text-gray-400"><tr>{[t("student"), t("activity"), t("status"), t("date")].map(label => <th key={label} scope="col" className="px-4 py-3 font-semibold">{label}</th>)}</tr></thead><tbody className="divide-y divide-gray-100 dark:divide-gray-700/70">{rows.map(item => <tr key={`${item.kind}:${item.id}`} className="hover:bg-gray-50/70 dark:hover:bg-gray-700/20"><td className="px-4 py-3">{student(item)}</td><td className="max-w-sm px-4 py-3">{name(item)}<div className="mt-0.5">{kind(item)}</div></td><td className="px-4 py-3"><StatusBadge status={item.status} label={t(statusKey(item.status))} /></td><td className="px-4 py-3">{timestamp(item)}</td></tr>)}</tbody></table></div>
-        <div className="divide-y divide-gray-100 md:hidden dark:divide-gray-700">{rows.map(item => <article key={`${item.kind}:${item.id}`} className="space-y-2 p-4"><div className="flex items-center justify-between gap-2">{student(item)}<StatusBadge status={item.status} label={t(statusKey(item.status))} /></div><div>{name(item)}</div><div className="flex flex-wrap justify-between gap-2">{kind(item)}{timestamp(item)}</div></article>)}</div>
+        <div className="hidden overflow-x-auto md:block"><table className="w-full text-left text-sm"><thead className="bg-gray-50 text-xs text-gray-500 dark:bg-gray-900/50 dark:text-gray-400"><tr>{[t("student"), t("activity"), t("status"), t("date")].map(label => <th key={label} scope="col" className="px-4 py-3 font-semibold">{label}</th>)}</tr></thead><tbody className="divide-y divide-gray-100 dark:divide-gray-700/70">{rows.map(item => <tr key={`${item.source}:${item.userId}:${item.id}`} className="hover:bg-gray-50/70 dark:hover:bg-gray-700/20"><td className="px-4 py-3">{student(item)}</td><td className="max-w-sm px-4 py-3">{name(item)}<div className="mt-0.5">{kind(item)}</div></td><td className="px-4 py-3"><StatusBadge status={item.status} label={t(`activityResults.${item.status}`)} /></td><td className="px-4 py-3">{timestamp(item)}</td></tr>)}</tbody></table></div>
+        <div className="divide-y divide-gray-100 md:hidden dark:divide-gray-700">{rows.map(item => <article key={`${item.source}:${item.userId}:${item.id}`} className="space-y-2 p-4"><div className="flex items-center justify-between gap-2">{student(item)}<StatusBadge status={item.status} label={t(`activityResults.${item.status}`)} /></div><div>{name(item)}</div><div className="flex flex-wrap justify-between gap-2">{kind(item)}{timestamp(item)}</div></article>)}</div>
     </>;
 }
 
-function statusKey(status: string) {
-    if (status === "solved" || status === "failed") return status;
-    if (status === "PERFECT") return "statusPERFECT";
-    if (status === "COMPLETED") return "statusCOMPLETED";
-    return "statusPARTIAL";
-}
-
-function StatusBadge({ status, label }: { status: string; label: string }) {
-    const positive = status === "solved" || status === "PERFECT" || status === "COMPLETED";
-    return <span className={cn("inline-flex items-center gap-1.5 whitespace-nowrap rounded-full px-2 py-1 text-xs font-medium", positive ? "bg-emerald-50 text-emerald-700 dark:bg-emerald-950/60 dark:text-emerald-300" : "bg-amber-50 text-amber-800 dark:bg-amber-950/60 dark:text-amber-300")}>
-        {positive ? <CheckCircle2 className="h-3 w-3" aria-hidden="true" /> : <AlertCircle className="h-3 w-3" aria-hidden="true" />}{label}
+function StatusBadge({ status, label }: { status: DashboardActivity["status"]; label: string }) {
+    const positive = ["solved", "PERFECT", "COMPLETED", "passed", "win"].includes(status);
+    const caution = ["failed", "PARTIAL", "loss", "aborted"].includes(status);
+    return <span className={cn("inline-flex items-center gap-1.5 whitespace-nowrap rounded-full px-2 py-1 text-xs font-medium",
+        positive ? "bg-emerald-50 text-emerald-700 dark:bg-emerald-950/60 dark:text-emerald-300"
+            : caution ? "bg-amber-50 text-amber-800 dark:bg-amber-950/60 dark:text-amber-300"
+            : "bg-gray-100 text-gray-700 dark:bg-gray-700 dark:text-gray-200")}>
+        {positive && <CheckCircle2 className="h-3 w-3" aria-hidden="true" />}{caution && <AlertCircle className="h-3 w-3" aria-hidden="true" />}{label}
     </span>;
 }
 

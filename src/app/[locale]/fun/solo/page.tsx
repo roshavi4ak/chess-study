@@ -1,6 +1,7 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
+import { recordStudentActivity } from "@/lib/recordStudentActivity";
 import { useTranslations } from "next-intl";
 import { Link } from "@/i18n/navigation";
 import { getSoloChessProgress, recordPlaySession } from "@/app/actions/play";
@@ -20,6 +21,13 @@ export default function SoloChessPage() {
     const [skipped, setSkipped] = useState<string[]>([]);
     const [result, setResult] = useState<"clean" | "helped" | null>(null);
     const [round, setRound] = useState(0);
+    const recordedRound = useRef<number | null>(null);
+
+    useEffect(() => {
+        if (!puzzle || recordedRound.current === round) return;
+        recordedRound.current = round;
+        recordStudentActivity({ action: "solo", subject: puzzle.id });
+    }, [puzzle, round]);
 
     useEffect(() => {
         getSoloChessProgress()

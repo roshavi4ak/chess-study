@@ -100,6 +100,7 @@ for (const success of [false, true]) {
         assert.equal((await response.json()).change, 0);
         assert.deepEqual(writes.map(write => write.table), ['puzzleAttempt', 'userTagStats']);
         assert.equal(writes[0].data.success, success);
+        assert.equal(writes[0].data.isReview, true);
         assert.equal(writes[0].data.points, 0);
         assert.equal(writes[0].data.challengePoints, 0);
     });

@@ -1,5 +1,6 @@
 "use client";
 
+import { recordStudentActivity } from "@/lib/recordStudentActivity";
 import { useEffect, useRef, useState } from "react";
 import { Chess } from "chess.js";
 import { Chessboard } from "react-chessboard";
@@ -31,11 +32,21 @@ function EndgameTrainerContent({ initialFen }: { initialFen: string }) {
     const [started, setStarted] = useState(false);
     const [lessonHelp, setLessonHelp] = useState(false);
     function choose(challenge: Endgame, learn = false) {
+        recordStudentActivity({ action: learn ? "endgameLesson" : "endgame", subject: challenge.id });
         setSelection(previous => ({ challenge, fen: randomEndgameFen(challenge, previous.fen), round: previous.round + 1 }));
         setMode(learn ? "learn" : "practice"); setStarted(!learn); setLessonHelp(false);
     }
-    function learn() { if (started && mode === "practice") setLessonHelp(true); setMode("learn"); }
-    function practise() { setStarted(true); setMode("practice"); }
+    function learn() {
+        if (mode === "learn") return;
+        recordStudentActivity({ action: "endgameLesson", subject: selection.challenge.id });
+        if (started) setLessonHelp(true);
+        setMode("learn");
+    }
+    function practise() {
+        if (!started) recordStudentActivity({ action: "endgame", subject: selection.challenge.id });
+        setStarted(true);
+        setMode("practice");
+    }
     return <div className="space-y-5">
         <div className="flex flex-wrap gap-2">{ENDGAMES.map(item => <button key={item.id} type="button" aria-pressed={selection.challenge.id === item.id} onClick={() => choose(item, true)} className={`rounded-xl px-4 py-3 text-left font-bold ${item.id === selection.challenge.id ? "bg-indigo-600 text-white" : "bg-white dark:bg-gray-800 border border-gray-300 dark:border-gray-600"}`}>{t(`${item.id}.title`)}</button>)}</div>
         <div className="flex flex-wrap gap-2" aria-label={tLesson("chooseMode")}><button type="button" aria-pressed={mode === "learn"} onClick={learn} className={`rounded-xl px-4 py-3 font-bold ${mode === "learn" ? "bg-indigo-600 text-white" : "bg-gray-100 dark:bg-gray-700"}`}>{tLesson("learn")}</button><button type="button" aria-pressed={mode === "practice"} onClick={practise} className={`rounded-xl px-4 py-3 font-bold ${mode === "practice" ? "bg-green-700 text-white" : "bg-gray-100 dark:bg-gray-700"}`}>{tLesson("try")}</button></div>

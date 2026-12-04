@@ -1,6 +1,7 @@
 "use server";
 
 import { prisma } from "@/lib/db";
+import { Prisma } from "@prisma/client";
 import { revalidatePath } from "next/cache";
 import { getAssignmentProgress, isHomeworkActivity, type AssignmentProgress, type AssignmentRecord } from "@/lib/assignments";
 import { isSkillTag } from "@/lib/dailyMission";
@@ -9,6 +10,7 @@ import { addDays, sofiaDay } from "@/lib/reviewSchedule";
 import { summarizeStudent, type StudentSummary } from "@/lib/studentSummary";
 import { findCurriculumLevel } from "@/lib/curriculum";
 import { clubStudentsWhere, isStudentOfClub, requireCoach } from "@/lib/clubAccess";
+import { isQuizSection, isVisualQuizTag, MAX_QUIZ_SECTIONS, MIXED_QUIZ_TAG, readQuizMix, type QuizSection } from "@/lib/visualQuizLevels";
 
 // Coaches keep seeing homework for two weeks after it was due.
 const COACH_HISTORY_DAYS = 14;
@@ -22,18 +24,32 @@ export interface AssignmentInput {
     target: number;
     dueOn: string;
     note?: string;
+    quizSections?: QuizSection[];
+}
+
+async function prepareQuizMix(input: AssignmentInput) {
+    if (input.kind !== "ACTIVITY" || input.tag !== MIXED_QUIZ_TAG) return {};
+    if (!Array.isArray(input.quizSections) || !input.quizSections.length || input.quizSections.length > MAX_QUIZ_SECTIONS ||
+        !input.quizSections.every(isQuizSection)) throw new Error("Invalid quiz sections");
+    const sections = input.quizSections.map(({ level, topic, count }) => ({ level, topic, count }));
+    const { allocateQuizSections, quizMixRevision } = await import("@/lib/visualQuizBank");
+    const capacity = allocateQuizSections(sections);
+    if (!capacity.ok) return { shortage: { section: capacity.index + 1, available: capacity.available } };
+    return { quizMix: { revision: quizMixRevision(sections), sections } };
 }
 
 export async function createAssignment(input: AssignmentInput) {
     const { coachId, clubId } = await requireCoach();
     const data = await assignmentData(input, clubId);
-    await prisma.assignment.create({ data: { clubId, coachId, ...data } });
+    const { shortage, quizMix } = await prepareQuizMix(input);
+    if (shortage) return { shortage };
+    await prisma.assignment.create({ data: { clubId, coachId, ...data, ...(quizMix ? { quizMix } : {}) } });
     revalidateHomework();
 }
 
 async function assignmentData(input: AssignmentInput, clubId: string, originalDueOn?: string) {
     if (!["PRACTICE", "PUZZLE_THEME", "LEVEL", "ACTIVITY"].includes(input.kind)) throw new Error("Invalid homework type");
-    const target = input.kind === "LEVEL" ? 1 : Math.round(input.target);
+    const target = input.kind === "LEVEL" || (input.kind === "ACTIVITY" && isVisualQuizTag(input.tag)) ? 1 : Math.round(input.target);
     if (!Number.isFinite(target) || target < 1 || target > MAX_TARGET) throw new Error("Invalid target");
     const dueOn = new Date(`${input.dueOn}T00:00:00Z`);
     if (!/^\d{4}-\d{2}-\d{2}$/.test(input.dueOn) || !Number.isFinite(dueOn.getTime()) || dueOn.toISOString().slice(0, 10) !== input.dueOn || (input.dueOn !== originalDueOn && input.dueOn < sofiaDay(new Date()))) throw new Error("Invalid due date");
@@ -66,7 +82,7 @@ export async function getAssignmentForEdit(id: string) {
     const { coachId, clubId } = await requireCoach();
     const assignment = await prisma.assignment.findFirst({ where: { id, coachId, clubId } });
     if (!assignment) return null;
-    return { id: assignment.id, studentId: assignment.studentId, kind: assignment.kind, practiceId: assignment.practiceId ?? undefined, tag: assignment.tag ?? undefined, target: assignment.target, note: assignment.note ?? "", dueOn: assignment.dueOn.toISOString().slice(0, 10) };
+    return { id: assignment.id, studentId: assignment.studentId, kind: assignment.kind, practiceId: assignment.practiceId ?? undefined, tag: assignment.tag ?? undefined, target: assignment.target, note: assignment.note ?? "", dueOn: assignment.dueOn.toISOString().slice(0, 10), quizSections: readQuizMix(assignment.quizMix)?.sections };
 }
 
 export async function updateAssignment(id: string, input: AssignmentInput) {
@@ -74,7 +90,10 @@ export async function updateAssignment(id: string, input: AssignmentInput) {
     const assignment = await prisma.assignment.findFirst({ where: { id, coachId, clubId } });
     if (!assignment) throw new Error("Unauthorized or not found");
     const data = await assignmentData(input, clubId, assignment.dueOn.toISOString().slice(0, 10));
-    const result = await prisma.assignment.updateMany({ where: { id, coachId, clubId }, data });
+    const { shortage, quizMix } = await prepareQuizMix(input);
+    if (shortage) return { shortage };
+    const result = await prisma.assignment.updateMany({ where: { id, coachId, clubId },
+        data: { ...data, ...(quizMix ? { quizMix } : assignment.quizMix ? { quizMix: Prisma.DbNull } : {}) } });
     if (!result.count) throw new Error("Unauthorized or not found");
     revalidateHomework();
 }

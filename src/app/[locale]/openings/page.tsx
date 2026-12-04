@@ -6,6 +6,7 @@ import { useTranslations } from "next-intl";
 import { useSession } from "next-auth/react";
 import OpeningCard from "@/components/OpeningCard";
 import PracticeCard from "@/components/PracticeCard";
+import { Link as LocalizedLink } from "@/i18n/navigation";
 
 type OpeningSummary = ComponentProps<typeof OpeningCard>["opening"] & { createdBy: string };
 type PracticeSummary = ComponentProps<typeof PracticeCard>["practice"] & { createdBy: string };
@@ -47,6 +48,7 @@ export default function OpeningsPage() {
     const navigationT = useTranslations("Navigation");
     const openingsT = useTranslations("Openings");
     const commonT = useTranslations("Common");
+    const lessonsT = useTranslations("LogicalChess");
     
     const [openings, setOpenings] = useState<OpeningSummary[]>([]);
     const [practices, setPractices] = useState<PracticeSummary[]>([]);
@@ -115,18 +117,23 @@ export default function OpeningsPage() {
             <div className="px-4 py-6 sm:px-0 space-y-12">
                 {/* Opening Studies Section */}
                 <section>
-                    <div className="flex justify-between items-center mb-6">
+                    <div className="flex flex-wrap items-center justify-between gap-3 mb-6">
                         <h1 className="text-3xl font-bold text-gray-900 dark:text-white">
                             {navigationT("openings")}
                         </h1>
-                        {isCoach && (
-                            <Link
-                                href="/openings/create"
-                                className="bg-green-600 text-white px-4 py-2 rounded-md hover:bg-green-700"
-                            >
-                                {openingsT("createOpening")}
-                            </Link>
-                        )}
+                        <div className="flex flex-wrap items-center gap-3">
+                            <LocalizedLink href="/fun/logical-chess" className="rounded-md bg-blue-50 px-4 py-2 font-medium text-blue-800 hover:bg-blue-100 dark:bg-blue-950/50 dark:text-blue-200">
+                                {lessonsT("title")}
+                            </LocalizedLink>
+                            {isCoach && (
+                                <Link
+                                    href="/openings/create"
+                                    className="bg-green-600 text-white px-4 py-2 rounded-md hover:bg-green-700"
+                                >
+                                    {openingsT("createOpening")}
+                                </Link>
+                            )}
+                        </div>
                     </div>
 
                     <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-3">

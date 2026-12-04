@@ -7,6 +7,7 @@ import { streakStart, STREAK_STEP, type LadderPuzzle } from "@/lib/puzzleLadder"
 import { loadPuzzleLadder } from "@/lib/puzzleQueries";
 import { sofiaDay, weekDays } from "@/lib/reviewSchedule";
 import { getExcludedLichessIds } from "@/lib/leaderboardExclusions";
+import { gameRecordId } from "@/lib/gameRecordId";
 
 // Kinds a child's browser may record directly; races and duels are recorded by the race code itself.
 const SCORE_LIMITS: Partial<Record<PlayKind, number>> = {
@@ -24,7 +25,7 @@ async function requireUser() {
     return session.user;
 }
 
-export async function recordPlaySession(input: { kind: PlayKind; key?: string; score: number; won?: boolean; details?: Prisma.InputJsonValue }) {
+export async function recordPlaySession(input: { kind: PlayKind; key?: string; score: number; won?: boolean; details?: Prisma.InputJsonValue; gameId?: string }) {
     const user = await requireUser();
     const limit = SCORE_LIMITS[input.kind];
     const score = Math.round(input.score);
@@ -35,9 +36,12 @@ export async function recordPlaySession(input: { kind: PlayKind; key?: string; s
         // Reconnecting to the same completed game must not create another activity day.
         if (await prisma.playSession.findFirst({ where: { userId: user.id!, kind: "MINIGAME", key }, select: { id: true } })) return;
     }
-    await prisma.playSession.create({
-        data: { userId: user.id!, kind: input.kind, key, score, won: input.won ?? null, details: input.details },
-    });
+    const details = input.kind === "BOT_GAME" && typeof input.gameId === "string" &&
+        /^[a-f0-9]{8}(?:-[a-f0-9]{4}){3}-[a-f0-9]{12}$/.test(input.gameId)
+        ? { ...(input.details && typeof input.details === "object" && !Array.isArray(input.details) ? input.details : {}),
+            gameRecordId: gameRecordId(user.id!, "animal", input.gameId) }
+        : input.details;
+    await prisma.playSession.create({ data: { userId: user.id!, kind: input.kind, key, score, won: input.won ?? null, details } });
 }
 
 export type ClubRecord = { name: string | null; score: number };

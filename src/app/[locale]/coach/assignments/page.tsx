@@ -7,6 +7,7 @@ import { Link } from "@/i18n/navigation";
 import AssignmentForm from "@/components/AssignmentForm";
 import DeleteAssignmentButton from "@/components/DeleteAssignmentButton";
 import { findCurriculumLevel } from "@/lib/curriculum";
+import { quizQuestionCount } from "@/lib/visualQuizLevels";
 
 export default async function CoachAssignmentsPage() {
     const coach = await getCoachContext();
@@ -49,7 +50,7 @@ export default async function CoachAssignmentsPage() {
                         : assignment.kind === "LEVEL"
                             ? t("levelGoal", { level: level ? tLevels("levelName", { group: tLevels(`group_${level.group}`), number: level.number }) : "?" })
                             : assignment.kind === "ACTIVITY"
-                                ? t("activityGoal", { count: assignment.target, activity: t(`activity_${assignment.tag}`) })
+                                ? assignment.quizMix ? t("quizGoal", { count: quizQuestionCount(assignment.quizMix.sections) }) : t("activityGoal", { count: assignment.target, activity: t(`activity_${assignment.tag}`) })
                             : t("puzzleGoal", { count: assignment.target, theme: assignment.tag && tCategories.has(assignment.tag) ? tCategories(assignment.tag) : assignment.tag ?? "?" });
                     const finished = assignment.progress.filter(entry => entry.complete).length;
                     const past = assignment.dueOn < overview.today;

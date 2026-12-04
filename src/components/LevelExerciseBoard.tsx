@@ -11,6 +11,8 @@ import { attemptedUci } from "@/lib/puzzleLearning";
 import { useLearningAttempt } from "@/hooks/useLearningAttempt";
 import { useActivityChessnut } from "@/hooks/useActivityChessnut";
 import ActivityBoardPanel from "./ActivityBoardPanel";
+import PromotionPicker from "./PromotionPicker";
+import { usePromotionChoice } from "@/hooks/useLegalMoves";
 import type { ExerciseReview, MoveError } from "@/lib/attemptMoves";
 
 // After a correct move the opponent replies on its own, as in the puzzle boards.
@@ -60,10 +62,21 @@ export default function LevelExerciseBoard({ exercise, onContinue, last }: { exe
     }
 
     function squareClick(square: string) {
-        if (board.enabled || !ready) return;
+        if (!canMoveOnScreen || promotionChoice) return;
         const sq = square as Square;
         if (game.get(sq)?.color === side) setSelected(selected === sq ? null : sq);
-        else if (selected) move(selected, sq);
+        else if (selected) moveOnScreen(selected, sq);
+    }
+
+    function moveOnScreen(from: string, to: string) {
+        if (!canMoveOnScreen || promotionChoice) return;
+        const promotion = game.moves({ square: from as Square, verbose: true }).find(option => option.to === to && option.promotion);
+        if (promotion) {
+            setSelected(null);
+            requestPromotion(promotion);
+        } else {
+            move(from, to);
+        }
     }
 
     const squareStyles: Record<string, CSSProperties> = {};
@@ -94,6 +107,8 @@ export default function LevelExerciseBoard({ exercise, onContinue, last }: { exe
         completion: complete ? exercise.id : undefined,
         guideSquares: attempt.status === "solution" && nextUci ? [nextUci.slice(0, 2), nextUci.slice(2, 4)] : [],
     });
+    const canMoveOnScreen = !board.enabled && ready;
+    const { requestPromotion, promotionChoice } = usePromotionChoice(game, input => move(input.from, input.to, input.promotion), !canMoveOnScreen);
     useEffect(() => {
         if (attempt.status === "complete" && board.ready) submission.record(exerciseCredit(attempt), attempt.assisted);
         if (board.enabled && board.ready && attempt.status === "wrong") {
@@ -110,20 +125,21 @@ export default function LevelExerciseBoard({ exercise, onContinue, last }: { exe
                 <p>{t(`goal_${exercise.theme}`)}</p>
                 <p className="text-sm text-gray-600 dark:text-gray-300">{t(attempt.status === "step" ? "waitingReply" : attempt.status === "solution" ? "solutionInstructions" : complete ? "reviewInstructions" : attempt.status === "wrong" ? "retryInstructions" : side === "w" ? "whiteToMove" : "blackToMove")}</p>
             </div>
-            <div className={`w-full max-w-[560px] aspect-square rounded-lg overflow-hidden border-4 ${attempt.status === "wrong" ? "border-red-500" : complete ? "border-green-500" : "border-gray-700"}`}>
+            <div className={`relative w-full max-w-[560px] aspect-square rounded-lg overflow-hidden border-4 ${attempt.status === "wrong" ? "border-red-500" : complete ? "border-green-500" : "border-gray-700"}`}>
                 <Chessboard options={{
                     id: "level-exercise",
                     position: attempt.fen,
                     boardOrientation: side === "w" ? "white" : "black",
                     onSquareClick: ({ square }) => squareClick(square),
-                    onPieceDrop: ({ sourceSquare, targetSquare }) => { if (targetSquare) move(sourceSquare, targetSquare); return false; },
-                    canDragPiece: ({ piece }) => !board.enabled && ready && piece.pieceType[0] === side,
-                    allowDragging: ready && !board.enabled,
+                    onPieceDrop: ({ sourceSquare, targetSquare }) => { if (targetSquare) moveOnScreen(sourceSquare, targetSquare); return false; },
+                    canDragPiece: ({ piece }) => canMoveOnScreen && piece.pieceType[0] === side,
+                    allowDragging: canMoveOnScreen && !promotionChoice,
                     squareStyles,
                     arrows: (attempt.status === "solution" || hintStage >= 3) && nextUci ? [{ startSquare: nextUci.slice(0, 2), endSquare: nextUci.slice(2, 4), color: "#2563eb" }] : [],
                     allowDrawingArrows: false,
                     animationDurationInMs: 150,
                 }} />
+                {promotionChoice && <PromotionPicker {...promotionChoice} />}
             </div>
             {feedback && (
                 <div role="status" aria-live="polite" className={`rounded-xl p-4 space-y-2 ${attempt.status === "wrong" ? "bg-red-50 dark:bg-red-950/50" : "bg-green-50 dark:bg-green-950/50"}`}>

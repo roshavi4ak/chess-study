@@ -20,7 +20,7 @@ const boundaries = {
     'next/image': ({src,alt}) => React.createElement('img',{src,alt}),
     'next-auth/react': { useSession: () => ({data:{user:{id:'student'}},status:'authenticated'}) },
     '@/i18n/navigation': { Link: ({children,href}) => React.createElement('a',{href},children) },
-    '@/app/actions/play': { recordPlaySession: async data => {saves.push(data);}, getPersonalBests:async()=>({byKey:{}}),getPuzzleLadder:async()=>ladder },
+    '@/app/actions/play': { recordPlaySession: async data => {saves.push(data);}, getPersonalBests:async()=>({byKey:{}}),getPuzzleLadder:async()=>ladder,getBotWins:async()=>({}) },
     '@/app/actions/users': { getAvailableUsers: async()=>[] },
     '@/app/actions/lichess': { getLichessAccessToken:async()=>'test-token',getCurrentUserLichessId:async()=>'student' },
     '@/lib/botEngine': { chooseBotMove: fen => botReply(fen) },
@@ -33,6 +33,7 @@ const boundaries = {
 };
 const load = sourceLoader(boundaries);
 const BotGame = load('src/components/BotGame.tsx').default;
+const BotsPage = load('src/app/[locale]/play/bots/page.tsx').default;
 const EndgameTrainer = load('src/components/EndgameTrainer.tsx').default;
 const LevelExerciseBoard = load('src/components/LevelExerciseBoard.tsx').default;
 const MicroLesson = load('src/components/MicroLesson.tsx').default;
@@ -53,6 +54,7 @@ const report = async fen => {await act(async()=>peripheral.notify(fen));await se
 async function connect() {await waitFor(()=>assert(screen.getByRole('button',{name:messages.Chessnut.connect})));await act(async()=>fireEvent.click(screen.getByRole('button',{name:messages.Chessnut.connect})));await settle();}
 const play = (fen,uci) => {const game=new Chess(fen);game.move({from:uci.slice(0,2),to:uci.slice(2,4),promotion:uci[4]});return game.fen();};
 const position = id => screen.getByTestId(id).getAttribute('data-position');
+const recordings = () => fetches.filter(request => request.url === '/api/game-records').map(request => JSON.parse(request.options.body));
 beforeEach(()=>{
     peripheral=fakeBoard();saves=[];fetches=[];engineRequests=[];moves=[];stream=null;ladder=[];
     botReply=fen=>new Chess(fen).turn()==='b'?'e7e5':'e2e4';
@@ -74,16 +76,23 @@ test('animal bot replies must be placed before another student move is accepted'
     assert.equal(new Chess(position('bot-game')).get('f3').type,'n');
 });
 
-test('bot game completion is recorded only after the final opponent piece is placed',async()=>{
-    const finished=[];botReply=fen=>new Chess(fen).get('e7')?'e7e5':'d8h4';
-    mount(BotGame,{bot,childColor:'w',initialTeaching:false,onFinish:(...args)=>finished.push(args)});
+test('an animal game records the last move immediately and awards activity after the physical board is ready',async()=>{
+    botReply=fen=>new Chess(fen).get('e7')?'e7e5':'d8h4';
+    mount(BotsPage);
+    fireEvent.click(screen.getByRole('checkbox',{name:new RegExp(messages.BotTeaching.enabled)}));
+    fireEvent.click(screen.getByRole('button',{name:new RegExp(messages.Bots.slothName)}));
     await connect();const f3=play(start,'f2f3'),e5=play(f3,'e7e5'),g4=play(e5,'g2g4'),mate=play(g4,'d8h4');
     await report(f3);await waitFor(()=>assert.equal(position('bot-game'),e5),{timeout:2500});await report(e5);await report(g4);
     await waitFor(()=>assert(new Chess(position('bot-game')).isCheckmate()),{timeout:2500});
-    assert(new Chess(position('bot-game')).isCheckmate());assert.equal(finished.length,0);
-    await report(mate);await waitFor(()=>assert.equal(finished.length,1));
-    assert.equal(finished[0][0],'loss');
-    await report(mate);assert.equal(finished.length,1);
+    const snapshots = recordings();
+    assert.equal(new Set(snapshots.map(snapshot => snapshot.gameId)).size, 1);
+    assert.deepEqual(snapshots.map(snapshot => snapshot.moves.length), [0, 1, 2, 3, 4]);
+    assert.deepEqual(snapshots.at(-1).moves, ['f2f3', 'e7e5', 'g2g4', 'd8h4']);
+    assert.equal(snapshots.at(-1).result,'loss');
+    assert.equal(saves.length,0);
+    await report(mate);await waitFor(()=>assert.equal(saves.length,1));
+    assert.equal(saves[0].key,'bot:sloth');
+    await report(mate);assert.equal(saves.length,1);
 });
 
 test('a student playing Black must place the animal bot opening move before replying',async()=>{
@@ -213,7 +222,11 @@ test('Lichess physical moves are sent once, failures are recoverable and stream 
 test('Lichess completion waits for the physical final position before saving activity',async()=>{
     await startLichess();const e4=play(start,'e2e4'),e5=play(e4,'e7e5');
     await report(e4);await act(async()=>moves[0].resolve(true));
-    await act(async()=>stream({gameId:'test-game',moves:'e2e4 e7e5',status:'finished',winner:'white',playerColor:'white'}));
+    const finish = {gameId:'test-game',moves:'e2e4 e7e5',status:'finished',endReason:'resign',winner:'white',playerColor:'white',opponentAiLevel:3};
+    await act(async()=>{stream(finish);stream(finish);});
+    assert.equal(recordings().length,1);
+    assert.deepEqual(recordings()[0].moves,['e2e4','e7e5']);
+    assert.equal(recordings()[0].endReason,'resign');
     await settle();assert.equal(saves.length,0);
     await report(e5);await waitFor(()=>assert.equal(saves.length,1));assert.equal(saves[0].key,'freeplay:test-game');
 });

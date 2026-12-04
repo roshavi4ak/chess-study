@@ -1,15 +1,70 @@
 import { useState } from "react";
-import { Chess, Square } from "chess.js";
+import type { Chess, Move, Square } from "chess.js";
+
+type MoveInput = { from: string; to: string; promotion?: string };
+type MoveHandler = (move: MoveInput) => boolean | Promise<boolean>;
+
+export const promotionPieces = ["q", "r", "b", "n"] as const;
+type PromotionPiece = (typeof promotionPieces)[number];
+
+export function usePromotionChoice(game: Chess, onMove?: MoveHandler, disabled = false) {
+    const [request, setRequest] = useState<{ game: Chess; move: Move } | null>(null);
+    const pending = request && request.game === game && !disabled ? request : null;
+    if (request && !pending) setRequest(null);
+
+    function requestPromotion(move: Move) {
+        setRequest({ game, move });
+    }
+
+    function cancelPromotion() {
+        setRequest(null);
+    }
+
+    return {
+        requestPromotion,
+        cancelPromotion,
+        promotionChoice: pending ? {
+            color: pending.move.color,
+            onChoose: (promotion: PromotionPiece) => {
+                cancelPromotion();
+                void onMove?.({ from: pending.move.from, to: pending.move.to, promotion });
+            },
+            onCancel: cancelPromotion,
+        } : null,
+    };
+}
 
 interface UseLegalMovesProps {
     game: Chess;
-    onMove?: (move: { from: string; to: string; promotion?: string }) => boolean | Promise<boolean>;
+    onMove?: MoveHandler;
     boardOrientation?: "white" | "black";
+    choosePromotion?: boolean;
+    disabled?: boolean;
 }
 
-export function useLegalMoves({ game, onMove }: UseLegalMovesProps) {
+export function useLegalMoves({ game, onMove, choosePromotion = false, disabled = false }: UseLegalMovesProps) {
     const [moveFrom, setMoveFrom] = useState<Square | null>(null);
     const [optionSquares, setOptionSquares] = useState<Record<string, React.CSSProperties>>({});
+    const { requestPromotion, promotionChoice, cancelPromotion } = usePromotionChoice(game, onMove, disabled);
+
+    async function attemptMove(move: Move) {
+        setMoveFrom(null);
+        setOptionSquares({});
+        if (move.promotion && choosePromotion && onMove) {
+            requestPromotion(move);
+            return false;
+        }
+        try {
+            return await onMove?.({
+                from: move.from,
+                to: move.to,
+                promotion: move.promotion ? "q" : undefined,
+            }) ?? true;
+        } catch (error) {
+            console.error("Error during onMove callback:", error);
+            return false;
+        }
+    }
 
     function getMoveOptions(square: Square) {
         const moves = game.moves({
@@ -45,8 +100,7 @@ export function useLegalMoves({ game, onMove }: UseLegalMovesProps) {
 
     async function onSquareClick(args: string | { square: string | null }) {
         const square = typeof args === 'string' ? args : args?.square;
-        console.log("onSquareClick triggered for:", square);
-        if (!square) return;
+        if (!square || disabled || promotionChoice) return;
 
         const sq = square as Square;
 
@@ -56,30 +110,6 @@ export function useLegalMoves({ game, onMove }: UseLegalMovesProps) {
             setOptionSquares({});
             return;
         }
-
-        // Helper to attempt move
-        const attemptMove = async (source: Square, target: Square) => {
-            const piece = game.get(source);
-            const isPromotion =
-                piece?.type === "p" &&
-                ((source[1] === "7" && target[1] === "8") ||
-                    (source[1] === "2" && target[1] === "1"));
-
-            if (onMove) {
-                await onMove({
-                    from: source,
-                    to: target,
-                    promotion: isPromotion ? "q" : undefined,
-                });
-
-                // If move was successful, clear state. 
-                // If not (e.g. wrong move in puzzle), we still clear dots but keep moveFrom null?
-                // Actually, handleMove in PuzzleSolver handles piece state, let's just clear.
-            }
-
-            setMoveFrom(null);
-            setOptionSquares({});
-        };
 
         // If we have a piece selected, try to move
         if (moveFrom) {
@@ -94,7 +124,7 @@ export function useLegalMoves({ game, onMove }: UseLegalMovesProps) {
             const foundMove = moves.find((m) => m.to === sq);
 
             if (foundMove) {
-                await attemptMove(moveFrom, sq);
+                await attemptMove(foundMove);
                 return;
             }
 
@@ -127,6 +157,7 @@ export function useLegalMoves({ game, onMove }: UseLegalMovesProps) {
     }
 
     async function onPieceDrop(args: string | { sourceSquare: string; targetSquare: string | null }, targetSquare?: string) {
+        if (disabled || promotionChoice) return false;
         // Handle both (source, target) and ({ sourceSquare, targetSquare })
         let source: Square;
         let target: Square | null;
@@ -153,24 +184,7 @@ export function useLegalMoves({ game, onMove }: UseLegalMovesProps) {
             const foundMove = moves.find((m) => m.to === target);
             if (!foundMove) return false; // Illegal move, snap back
 
-            // Check for promotion
-            const piece = game.get(source);
-            const isPromotion =
-                piece?.type === "p" &&
-                ((source[1] === "7" && target[1] === "8") ||
-                    (source[1] === "2" && target[1] === "1")); // Simple promotion check
-
-            // Improved onMove callback handling: use try/catch for robustness
-            try {
-                return await onMove({
-                    from: source,
-                    to: target,
-                    promotion: isPromotion ? "q" : undefined
-                });
-            } catch (error) {
-                console.error("Error during onMove callback:", error);
-                return false; // Indicate move failure
-            }
+            return attemptMove(foundMove);
         }
         return true;
     }
@@ -186,6 +200,8 @@ export function useLegalMoves({ game, onMove }: UseLegalMovesProps) {
         onPieceDrop,
         optionSquares,
         setOptionSquares, // Allow manual override/clear if needed
+        promotionChoice,
+        cancelPromotion,
         moveFrom
     };
 }

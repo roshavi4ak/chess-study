@@ -1,5 +1,6 @@
 "use client";
 
+import { recordStudentActivity } from "@/lib/recordStudentActivity";
 import { ChessnutSession } from "@/components/ChessnutSession";
 
 import { useEffect, useState } from "react";
@@ -40,7 +41,23 @@ function LevelsPageContent() {
         ? (kingOpen ? "current" : "locked")
         : mine.passed.includes(level.id) ? "passed" : mine.currentId === level.id ? "current" : "locked";
     const active = selected ?? all.find(level => state(level) === "current") ?? KING_LEVEL;
-    const startTest = () => { setSelected(active); setMode("test"); setRound(round + 1); };
+    function startTest() {
+        recordStudentActivity({ action: "levelTest", subject: active.id });
+        setSelected(active);
+        setMode("test");
+        setRound(round + 1);
+    }
+    function startPractice() {
+        recordStudentActivity({ action: "levelPractice", subject: active.id });
+        setSelected(active);
+        setMode("practice");
+        setRound(round + 1);
+    }
+    function study(level: CurriculumLevel) {
+        recordStudentActivity({ action: "levelLesson", subject: level.id });
+        setSelected(level);
+        setMode("lesson");
+    }
 
     return (
         <main className="max-w-6xl mx-auto py-6 px-4 sm:px-6 space-y-6">
@@ -54,7 +71,7 @@ function LevelsPageContent() {
                 {all.map(level => {
                     const status = state(level);
                     return (
-                        <button key={level.id} type="button" disabled={status === "locked"} onClick={() => { setSelected(level); setMode("lesson"); }}
+                        <button key={level.id} type="button" disabled={status === "locked"} onClick={() => study(level)}
                             className={`text-left px-3 py-2 rounded-xl border-2 ${active.id === level.id ? "ring-2 ring-blue-400" : ""} ${status === "passed" ? "bg-green-50 border-green-300 text-green-800 dark:bg-green-900/30 dark:text-green-200" : status === "current" ? "bg-yellow-50 border-yellow-400 text-yellow-900 dark:bg-yellow-900/30 dark:text-yellow-100" : "bg-gray-50 border-gray-200 text-gray-400 dark:bg-gray-800 dark:border-gray-700"}`}>
                             <span className="flex items-center gap-1.5 text-sm font-bold">
                                 <span className="text-lg" aria-hidden>{GROUP_ICON[level.group]}</span>
@@ -79,10 +96,10 @@ function LevelsPageContent() {
                             <h2 className="text-2xl font-bold"><span aria-hidden>{GROUP_ICON[active.group]}</span> {name(active)}</h2>
                             <p className="font-semibold text-blue-700 dark:text-blue-300">{t("youWillLearn", { topic: t(`topic_${active.id}`) })}</p>
                             <p className="text-lg text-gray-700 dark:text-gray-200">{t(`lesson_${active.id}`)}</p>
-                            {lessonForLevel(active.id) && <MicroLesson key={active.id} lessonId={lessonForLevel(active.id)!} onPractice={() => { setSelected(active); setMode("practice"); setRound(round + 1); }} />}
+                            {lessonForLevel(active.id) && <MicroLesson key={active.id} lessonId={lessonForLevel(active.id)!} onPractice={startPractice} />}
                             {mine.best[active.id] !== undefined && <p className="text-sm text-gray-500">{t("bestScore", { score: mine.best[active.id], count: TEST_PUZZLES })}</p>}
                             <div className="flex flex-wrap gap-2">
-                                <button type="button" onClick={() => { setSelected(active); setMode("practice"); setRound(round + 1); }} className="px-4 py-2 rounded-lg bg-gray-100 dark:bg-gray-700 font-medium hover:bg-gray-200 dark:hover:bg-gray-600">{t("practiseFirst")}</button>
+                                <button type="button" onClick={startPractice} className="px-4 py-2 rounded-lg bg-gray-100 dark:bg-gray-700 font-medium hover:bg-gray-200 dark:hover:bg-gray-600">{t("practiseFirst")}</button>
                                 {state(active) !== "locked" && (
                                     <button type="button" onClick={startTest} className="px-4 py-2 rounded-lg bg-green-600 text-white font-bold hover:bg-green-700">
                                         {t("takeTest")}

@@ -8,6 +8,7 @@ import { loadPuzzleMistakes } from "@/lib/attemptReview";
 import { readMoveErrors, validateExerciseReviews } from "@/lib/attemptMoves";
 import { Link } from "@/i18n/navigation";
 import AttemptReview from "@/components/AttemptReview";
+import { isVisualQuizLevel } from "@/lib/visualQuizLevels";
 
 export default async function ActivityReviewPage({ params }: { params: Promise<{ id: string; kind: string; attemptId: string }> }) {
     const { id, kind, attemptId } = await params;
@@ -58,16 +59,18 @@ export default async function ActivityReviewPage({ params }: { params: Promise<{
         const tProfile = await getTranslations("StudentProfile");
         title = tProfile.has(`kind_${attempt.kind}`) ? tProfile(`kind_${attempt.kind}`) : attempt.kind;
         const date = new Intl.DateTimeFormat(locale, { dateStyle: "medium", timeStyle: "short", timeZone: "Europe/Sofia" });
+        const quizLevel = attempt.kind === "VISUAL_QUIZ" ? attempt.key.split(":")[1] : undefined;
+        const quizLabel = isVisualQuizLevel(quizLevel) ? (await getTranslations("VisualQuiz"))(`level_${quizLevel}`) : null;
         const details = attempt.details && typeof attempt.details === "object" && !Array.isArray(attempt.details) ? attempt.details : {};
         let exercises: ReturnType<typeof validateExerciseReviews> = [];
         try { exercises = validateExerciseReviews(details.exercises ?? []); } catch { /* Older activities did not store review data. */ }
         // Older activities often have only a score, not a replay or wrong moves.
         content = <div className="rounded-xl border border-gray-200 dark:border-gray-700 p-5 space-y-3">
             <p>{date.format(attempt.createdAt)}</p><p>{t("score", { score: attempt.score })}</p>
-            <p>{attempt.key}</p>
+            <p>{quizLabel ?? attempt.key}</p>
             {exercises.length ? exercises.map((exercise, index) => <AttemptReview key={index} fen={exercise.fen} moves={exercise.moves} title={t("exercise", { number: index + 1 })}
                 attempts={[{ id: `${attempt.id}:${index}`, student: studentName, at: attempt.createdAt.toISOString(), success: exercise.success, errors: exercise.errors, answer: exercise.answer }]} />)
-                : <p className="text-gray-500">{t("legacyActivity")}</p>}
+                : attempt.kind !== "VISUAL_QUIZ" && <p className="text-gray-500">{t("legacyActivity")}</p>}
         </div>;
     } else notFound();
     return <main className="mx-auto max-w-6xl px-4 py-6 space-y-5">

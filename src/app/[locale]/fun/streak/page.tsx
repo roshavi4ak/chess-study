@@ -1,5 +1,6 @@
 "use client";
 
+import { recordStudentActivity } from "@/lib/recordStudentActivity";
 import { useEffect, useRef, useState } from "react";
 import { useTranslations } from "next-intl";
 import { SkipForward } from "lucide-react";
@@ -30,6 +31,7 @@ export default function StreakPage() {
     }, []);
 
     async function start() {
+        recordStudentActivity({ action: "streak", subject: "" });
         setPhase("loading");
         setError(false);
         try {

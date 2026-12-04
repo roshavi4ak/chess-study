@@ -1,0 +1,627 @@
+{
+    "pgn": "[Event \"Giuoco Piano\"]\n[Site \"Berlin\"]\n[Date \"1907.??.??\"]\n[White \"von Scheve\"]\n[Black \"Teichmann\"]\n[Result \"0-1\"]\n\n1.e4 1...e5 2.Nf3 2...Nc6 3.Bc4 3...Bc5 4.c3 4...Qe7 5.O-O 5...d6 6.d4 6...Bb6 7.a4 7...a6 8.a5 8...Ba7 9.h3 9...Nf6 10.dxe5 10...Nxe5 11.Nxe5 11...Qxe5 12.Nd2 12...Bxh3 13.gxh3 13...Qg3+ 14.Kh1 14...Qxh3+ 15.Kg1 15...Ng4 16.Nf3 16...Qg3+ 17.Kh1 17...Bxf2 0-1",
+    "positions": [
+        {
+            "en": [
+                "The chief object of all opening strategy is to get the pieces out quickly – off the back rank and into active play.",
+                "You cannot attack (let alone try to checkmate) with one or two pieces.",
+                "You must develop all of them, as each one has a job to do.",
+                "A good way to begin is to release two pieces at one stroke, and this can be done by advancing one of the centre pawns."
+            ],
+            "bg": [
+                "Основната цел на всяка дебютна стратегия е фигурите да се развият бързо — да напуснат първия ред и да се включат активно в играта.",
+                "С една или две фигури не можеш да атакуваш, камо ли да дадеш мат.",
+                "Трябва да развиеш всички фигури, защото всяка има своя задача.",
+                "Добро начало е с един ход да освободиш две фигури. Това става, като придвижиш една от централните пешки."
+            ]
+        },
+        {
+            "en": [
+                "This is an excellent opening move. White anchors a pawn in the centre of the board and opens lines for his queen and a bishop. His next move, if he is allowed, will be [[2 d4|3.1]]. The two pawns will then control four squares on the fifth rank, c5, d5, e5 and f5, and prevent Black from placing any of his pieces on those important squares.",
+                "How shall Black reply to White’s first move? He must not waste time considering meaningless moves, such as [[1...h6|1.1]] or [[1...a6|2.1]]. These and other aimless moves do nothing toward developing the pieces, nor do they interfere with White’s threat to monopolize the centre.",
+                "Black must fight for an equal share of the good squares. Black must dispute possession of the centre.",
+                "Why all this stress on the centre? Why is it so important?",
+                "Pieces placed in the centre enjoy the greatest freedom of action and have the widest scope for their attacking powers. A knight, for example, posted in the centre, reaches out in eight directions and attacks eight squares. Standing at the side of the board, its range of attack is limited to four squares. It is only half a knight!",
+                "Occupation of the centre means control of the most valuable territory. It leaves less room for the enemy’s pieces, and makes defence difficult, as his pieces tend to get in each other’s way.",
+                "Occupation of the centre, or control of it from a distance, sets up a barrier that divides the opponent’s forces and prevents them from cooperating harmoniously. Resistance by an army thus disunited is usually not very effective."
+            ],
+            "bg": [
+                "Отличен първи ход. Белите поставят пешка в центъра на дъската и отварят линии за дамата и единия си офицер. Ако черните им позволят, следващият им ход ще бъде [[2.d4|3.1]]. Тогава двете пешки ще контролират четири полета на петия хоризонтал — c5, d5, e5 и f5 — и ще попречат на черните да поставят свои фигури на тези важни полета.",
+                "Как да отговорят черните на първия ход на белите? Те не бива да губят време в обмисляне на безсмислени ходове като [[1...h6|1.1]] или [[1...a6|2.1]]. Такива ходове нито развиват фигурите, нито пречат на белите да завладеят центъра.",
+                "Черните трябва да се борят за равен дял от добрите полета. Те трябва да оспорят владението на центъра.",
+                "Защо изобщо наблягаме толкова на центъра? С какво е толкова важен?",
+                "Фигурите в центъра имат най-голяма свобода на действие и могат да атакуват най-много полета. Например кон в центъра достига в осем посоки и атакува осем полета. В края на дъската може да атакува само четири. Все едно имаш половин кон!",
+                "Завладяването на центъра означава контрол над най-ценната територия. За противниковите фигури остава по-малко пространство, а отбраната се затруднява, защото фигурите си пречат една на друга.",
+                "Който заеме центъра или го контролира отдалеч, изгражда преграда, която разделя силите на противника и им пречи да си взаимодействат. Така разединена, противниковата армия обикновено не може да окаже сериозна съпротива."
+            ],
+            "recommended": true,
+            "lines": [
+                {
+                    "from": 1,
+                    "moves": "h6"
+                },
+                {
+                    "from": 1,
+                    "moves": "a6"
+                },
+                {
+                    "from": 1,
+                    "moves": "-- !d4"
+                }
+            ]
+        },
+        {
+            "en": [
+                "Very good! Black insists on a fair share of the centre. He fixes a pawn firmly there and liberates two of his pieces."
+            ],
+            "bg": [
+                "Много добре! Черните настояват за своя дял от центъра. Те здраво закрепват там пешка и освобождават две от фигурите си."
+            ],
+            "recommended": true
+        },
+        {
+            "en": [
+                "Absolutely the best move on the board!",
+                "The knight develops with a threat – attack on a pawn. This gains time as Black is not free to develop as he pleases. He must save the pawn before he does anything else, and this cuts down his choice of reply.",
+                "The knight develops towards the centre, which increases the scope of his attack.",
+                "The knight exerts pressure on two of the strategically important squares in the centre, e5 and d4.",
+                "The knight comes into play early in the game, in compliance with the precept: develop knights before bishops!",
+                "One reason for the cogency of this principle is that the knight takes shorter steps than the bishop. It takes longer for him to get to the fighting area. The bishop can sweep the length of the chessboard in one move (notice how the f1-bishop can reach all the way to [[a6|7.1]]). Where the knight takes a hop, skip and jump to get to [[b5|8.1]], the bishop makes it in one leap.",
+                "Another purpose in developing the knights first is that we are fairly sure where they belong in the opening. We know that they are most effective on certain squares. We are not always certain of the right spot for the bishop. We may want the bishop to command a long diagonal, or we may prefer to have it pin an enemy piece. So: bring out your knights before developing the bishops!",
+                "At this point you will note that Black must defend his e-pawn before going about his business.",
+                "There are several ways to protect the pawn. He must evaluate and choose from these possibilities: [[2...f6|1.1]]; [[2...Qf6|2.1]]; [[2...Qe7|3.1]]; [[2...Bd6|4.1]]; [[2...d6|5.1]]; and [[2...Nc6|6.1]]. How does Black decide on the right move? Must he analyse countless combinations and try to visualize every sort of attack and defence for the next ten or fifteen moves?",
+                "Let me hasten to assure you that a master does not waste valuable time on futile speculation. Instead, he makes use of a potent secret weapon – positional judgement. Applying it enables him to eliminate from consideration inferior moves, to which the average player devotes much thought. He hardly glances at moves that are obviously violations of principle!",
+                "Here is what might go through his mind as he selects the right move:",
+                "[[2...f6|1.1]]: “Terrible! My f-pawn occupies a square that should be reserved for the knight and it also blocks the queen’s path along the diagonal. And I’ve moved a pawn when I should be developing pieces.”",
+                "[[2...Qf6|2.1]]: “Bad, since my knight belongs at f6, not the queen. Also, I’m wasting the power of my strongest piece to defend a pawn.”",
+                "[[2...Qe7|3.1]]: “This shuts the f8-bishop in, while my queen is doing a job which a lesser piece could handle.”",
+                "[[2...Bd6|4.1]]: “I’ve developed a piece, but the d-pawn is obstructed, and my c8-bishop may be buried alive.”",
+                "[[2...d6|5.1]]: “Not bad, since it gives the c8-bishop an outlet. But wait – it limits the range of the f8-bishop, and again I’ve moved a pawn when I should be putting pieces to work.”",
+                "[[2...Nc6|6.1]]: “Eureka! This must be best, as I have developed a piece to its most suitable square and protected the e-pawn at the same time.”"
+            ],
+            "bg": [
+                "Безспорно най-добрият ход на дъската!",
+                "Конят се развива със заплаха — напада пешка. Това печели темпо, защото черните не са свободни да се развиват както пожелаят. Първо трябва да спасят пешката, а това стеснява избора им на отговор.",
+                "Конят се развива към центъра и така увеличава обсега си.",
+                "Конят оказва натиск върху две стратегически важни централни полета — e5 и d4.",
+                "Конят влиза в игра рано, в съгласие с правилото „Развивай конете преди офицерите!“",
+                "Една причина за това правило е, че конят се придвижва на по-къси стъпки от офицера. Нужно му е повече време, за да стигне до мястото на битката. Офицерът може с един ход да прекоси цялата дъска. Виж как офицерът от f1 може да достигне чак до [[a6|7.1]]. Докато на коня му трябват няколко скока, за да стигне до [[b5|8.1]], офицерът стига дотам с един ход.",
+                "Друга причина да развиваме конете първо е, че в дебюта обикновено знаем къде им е мястото. Знаем на кои полета са най-дейни. При офицерите подходящото поле не винаги е ясно. Може да искаме офицерът да контролира дълъг диагонал или да свърже противникова фигура. Затова развивай конете преди офицерите!",
+                "Забележи, че в тази позиция черните трябва да защитят пешката e, преди да продължат с останалите си планове.",
+                "Има няколко начина да защитят пешката. Трябва да преценят и да изберат между [[2...f6|1.1]], [[2...Qf6|2.1]], [[2...Qe7|3.1]], [[2...Bd6|4.1]], [[2...d6|5.1]] и [[2...Nc6|6.1]]. Как черните да намерят правилния ход? Нима трябва да анализират безброй комбинации и да си представят всички възможни нападения и защити десет или петнадесет хода напред?",
+                "Бързам да те уверя, че майсторът не губи ценно време в безплодни догадки. Той разполага с мощно тайно оръжие — позиционната преценка. С нея отсява слабите ходове, на които обикновеният играч отделя много внимание. Едва поглежда ходовете, които явно нарушават принципите!",
+                "Ето какво би могло да му мине през ума, докато избира правилния ход.",
+                "[[2...f6|1.1]] — „Ужасно! Пешката f заема поле, запазено за коня, и прегражда диагонала на дамата. Освен това местя пешка, когато трябва да развивам фигури.“",
+                "[[2...Qf6|2.1]] — „Лошо, защото на f6 е мястото на коня, а не на дамата. Освен това хабя силата на най-мощната си фигура, за да защитавам пешка.“",
+                "[[2...Qe7|3.1]] — „Това затваря офицера на f8, а дамата върши работа, с която би се справила по-слаба фигура.“",
+                "[[2...Bd6|4.1]] — „Развих фигура, но преградих пътя на пешката d и рискувам да погреба жив офицера на c8.“",
+                "[[2...d6|5.1]] — „Не е лошо. Отваря път на офицера от c8. Но чакай, така ограничавам офицера на f8 и пак местя пешка, когато трябва да вкарвам фигури в игра.“",
+                "[[2...Nc6|6.1]] — „Еврика! Това трябва да е най-доброто. Развивам фигура на най-подходящото ѝ поле и едновременно защитавам пешката e.“"
+            ],
+            "recommended": true,
+            "lines": [
+                {
+                    "from": 3,
+                    "moves": "f6"
+                },
+                {
+                    "from": 3,
+                    "moves": "Qf6"
+                },
+                {
+                    "from": 3,
+                    "moves": "Qe7"
+                },
+                {
+                    "from": 3,
+                    "moves": "Bd6"
+                },
+                {
+                    "from": 3,
+                    "moves": "d6"
+                },
+                {
+                    "from": 3,
+                    "moves": "!Nc6"
+                },
+                {
+                    "from": 3,
+                    "moves": "-- Ba6"
+                },
+                {
+                    "from": 3,
+                    "moves": "-- Bb5"
+                }
+            ]
+        },
+        {
+            "en": [
+                "Without going into tedious analysis, Black picks out the best possible move. He follows the advice of the Frenchman who said, “Sortez les pièces!”. He brings a piece out and saves the e-pawn without any loss of time.",
+                "I would caution you that this and other maxims are not to be blindly followed. In chess, as in life, rules must often be swept aside. In general, though, the principles governing sound chess play do make wonderful guideposts, especially in the opening, the middlegame and the ending!"
+            ],
+            "bg": [
+                "Без да затъват в скучен анализ, черните избират най-добрия възможен ход. Те следват съвета на французина, казал „Sortez les pièces!“ („Развивайте фигурите!“). Извеждат фигура и спасяват пешката e, без да губят темпо.",
+                "Предупреждавам те да не следваш сляпо тази или която и да е друга максима. В шахмата, както и в живота, често се налага да оставим правилата настрана. Като цяло обаче принципите на добрата шахматна игра са чудесен ориентир, особено в дебюта, мителшпила и ендшпила!"
+            ],
+            "recommended": true
+        },
+        {
+            "en": [
+                "“The best attacking piece is the king’s bishop,” says Tarrasch, so White puts this piece to work and clears the way for early castling.",
+                "The bishop seizes a valuable diagonal in the centre and attacks Black’s f7-pawn. This pawn is particularly vulnerable as it is guarded by one piece only – the king. It is not unusual, even early in the game, to sacrifice a piece for this pawn, so that the king in capturing it is uprooted, driven into the open and exposed to a violent attack."
+            ],
+            "bg": [
+                "„Най-добрата атакуваща фигура е царският офицер“, казва Тараш. Затова белите го въвеждат в игра и разчистват пътя за ранна рокада.",
+                "Офицерът заема важен диагонал през центъра и атакува черната пешка на f7. Тя е особено уязвима, защото я защитава само една фигура — царят. Дори в началото на партията нерядко за тази пешка се жертва фигура. Ако царят вземе жертваната фигура, той напуска укритието си и се оказва на открито, изложен на силна атака."
+            ],
+            "recommended": true
+        },
+        {
+            "en": [
+                "Is this the most suitable square for the bishop? Let us look at the alternatives:",
+                "[[3...Bb4|1.1]]: Inferior, because Black’s bishop takes no part in the struggle for control of the centre and has little scope here.",
+                "[[3...Bd6|2.1]]: Poor, since the d-pawn is blocked, and the other bishop may have trouble coming out.",
+                "[[3...Be7|3.1]]: Not too bad, because the bishop looks out on two diagonals and is well placed for defence. At e7 the bishop has made only one step forward, but it has been developed once it has left the back rank. The important thing to remember is that every piece must be put in motion.",
+                "The strongest developing move is [[3...Bc5|4.1]]. On this excellent square the bishop commands an important diagonal, exerts pressure on the centre and attacks a weak pawn. This deployment conforms to two golden rules for opening play:",
+                "Place each piece as quickly as possible on the square where it is most effective.",
+                "Move each piece only once in the opening."
+            ],
+            "bg": [
+                "Това ли е най-подходящото поле за офицера? Нека разгледаме алтернативите.",
+                "[[3...Bb4|1.1]] — По-слабо. Оттук черният офицер не участва в борбата за центъра и има малък обсег.",
+                "[[3...Bd6|2.1]] — Лошо, защото блокира пешката d и затруднява развитието на другия офицер.",
+                "[[3...Be7|3.1]] — Приемливо. Офицерът гледа по два диагонала и е добре поставен за отбрана. На e7 е направил само една крачка напред, но щом е напуснал последния хоризонтал, вече е развит. Важно е да помним, че всяка фигура трябва да влезе в игра.",
+                "Най-силният развиващ ход е [[3...Bc5|4.1]]. От това отлично поле офицерът контролира важен диагонал, оказва натиск върху центъра и напада слаба пешка. Ходът спазва две златни правила на дебюта.",
+                "Поставяй всяка фигура възможно най-бързо на полето, на което е най-дейна.",
+                "В дебюта мести всяка фигура само веднъж."
+            ],
+            "recommended": true,
+            "lines": [
+                {
+                    "from": 5,
+                    "moves": "Bb4"
+                },
+                {
+                    "from": 5,
+                    "moves": "Bd6"
+                },
+                {
+                    "from": 5,
+                    "moves": "Be7"
+                },
+                {
+                    "from": 5,
+                    "moves": "!Bc5"
+                }
+            ]
+        },
+        {
+            "en": [
+                "White’s primary object is to establish two pawns in the centre and with this move he intends to support an advance of the d-pawn. After [[5 d4|1.1]], attacking bishop and pawn, Black must reply [[5...exd4|1.2]]. The recapture by [[6 cxd4|1.3]] leaves White with two pawns in control of the centre.",
+                "His secondary aim is to bring the queen to [[b3|2.1]], intensifying the pressure on the f7-pawn.",
+                "These are its virtues, but there are drawbacks to [[4 c3|m7]]:",
+                "In the opening, pieces not pawns should be moved.",
+                "In advancing to [[c3|m7]], the pawn occupies a square that should be reserved for the b1-knight."
+            ],
+            "bg": [
+                "Главната цел на белите е да установят две пешки в центъра. С този ход подготвят настъплението на пешката d. След [[5.d4|1.1]], което напада офицера и пешката, черните трябва да отговорят с [[5...exd4|1.2]]. След ответното вземане [[6.cxd4|1.3]] белите ще контролират центъра с две пешки.",
+                "Втората им цел е да изведат дамата на [[b3|2.1]] и така да засилят натиска върху пешката f7.",
+                "Това са предимствата на [[4.c3|m7]], но ходът има и недостатъци.",
+                "В дебюта трябва да се местят фигури, а не пешки.",
+                "С придвижването си на [[c3|m7]] пешката заема поле, което трябва да е запазено за коня от b1."
+            ],
+            "lines": [
+                {
+                    "from": 7,
+                    "moves": "-- !d4 !exd4 !cxd4"
+                },
+                {
+                    "from": 7,
+                    "moves": "-- Qb3"
+                }
+            ]
+        },
+        {
+            "en": [
+                "Very good! Black develops a piece while parrying the threat. If White persists in playing [[5 d4|1.1]], the continuation [[5...exd4|1.2]] [[6 cxd4|1.3]] [[Qxe4+|1.4]] wins a pawn. The capture with check gives White no time to recover the pawn, and an extra pawn, everything else being equal, is enough to win the game."
+            ],
+            "bg": [
+                "Много добре! Черните развиват фигура и едновременно отбиват заплахата. Ако белите все пак играят [[5.d4|1.1]], след [[5...exd4|1.2]] [[6.cxd4|1.3]] [[Qxe4+|1.4]] черните печелят пешка. Вземането с шах не оставя на белите време да си върнат пешката, а при равни други условия една пешка в повече е достатъчна за победа."
+            ],
+            "recommended": true,
+            "lines": [
+                {
+                    "from": 8,
+                    "moves": "d4 !exd4 cxd4 !Qxe4+"
+                }
+            ]
+        },
+        {
+            "en": [
+                "White postpones the advance of the d-pawn and moves his king to a safer place.",
+                "Castle early in the game, preferably on the kingside."
+            ],
+            "bg": [
+                "Белите отлагат настъплението на пешката d и преместват царя си на по-сигурно място.",
+                "Рокирай рано, за предпочитане на царския фланг."
+            ],
+            "recommended": true
+        },
+        {
+            "en": [
+                "Strengthens the centre and supports the e-pawn and bishop. Now the c8-bishop can get into the game."
+            ],
+            "bg": [
+                "Ходът укрепва центъра и подкрепя пешката e и офицера. Вече и офицерът от c8 може да се включи в играта."
+            ],
+            "recommended": true
+        },
+        {
+            "en": [
+                "With the hope that Black will exchange pawns. This would leave White with an impressive line-up in the centre, while the c3-square is then available for his knight. If now [[6...exd4|1.1]] [[7 cxd4|1.2]] [[Qxe4|1.3]], White punishes the pawn-snatching by [[8 Re1|1.4]] pinning the queen."
+            ],
+            "bg": [
+                "Белите се надяват черните да разменят пешките. Това би им дало внушително присъствие в центъра и би освободило полето c3 за коня им. Ако сега [[6...exd4|1.1]] [[7.cxd4|1.2]] [[Qxe4|1.3]], белите наказват лакомията с [[8.Re1|1.4]], като свързват дамата."
+            ],
+            "lines": [
+                {
+                    "from": 11,
+                    "moves": "exd4 cxd4 Qxe4 !Re1"
+                }
+            ]
+        },
+        {
+            "en": [
+                "But Black need not capture! Now that his e-pawn is secure, the bishop simply retreats, still bearing down on the white centre from its new position.",
+                "Despite its formidable appearance, White’s pawn-centre is shaky. The d-pawn is attacked three times, and White must keep a triple guard on it while trying to complete his development. On [[7 Qb3|1.1]], which he contemplated earlier, the queen’s protection is removed, while on [[7 Nbd2|2.1]] it is cut off. Meanwhile White is faced with the threat of [[7...Bg4|3.1]] pinning and thereby rendering useless one of the pawn’s supports.",
+                "Before committing himself to a definite course of action, White sets a little trap:"
+            ],
+            "bg": [
+                "Черните обаче не са длъжни да вземат! Сега, когато пешката e е защитена, офицерът просто се оттегля и от новото си поле продължава да притиска белия център.",
+                "Въпреки внушителния си вид пешечният център на белите е нестабилен. Пешката d е нападната три пъти. Белите трябва да я пазят с трима защитници и същевременно да довършат развитието си. При [[7.Qb3|1.1]], обмислян по-рано, дамата престава да я пази, а при [[7.Nbd2|2.1]] линията на дамата към пешката се прекъсва. Междувременно белите трябва да се съобразят със заплахата [[7...Bg4|3.1]]. Ходът свързва коня и обезсилва един от защитниците на пешката.",
+                "Преди да решат окончателно как да продължат, белите поставят малък капан."
+            ],
+            "recommended": true,
+            "lines": [
+                {
+                    "from": 12,
+                    "moves": "Qb3"
+                },
+                {
+                    "from": 12,
+                    "moves": "Nbd2"
+                },
+                {
+                    "from": 12,
+                    "moves": "-- !Bg4"
+                }
+            ]
+        },
+        {
+            "en": [
+                "A tricky move, but an illogical one. White threatens an attack on the bishop by [[8 a5|1.1]]. If then [[8...Bxa5|1.2]], [[9 d5|1.3]] strikes at the knight protecting the bishop. After the reply [[9...Nd8|1.4]], White captures by [[10 Rxa5|1.5]], winning a piece. Should Black, after [[8 a5|2.1]], play [[8...Nxa5|2.2]], the continuation [[9 Rxa5|2.3]] [[Bxa5|2.4]] [[10 Qa4+|2.5]] nets White two pieces for a rook.",
+                "But what right has White to play combinations when his development is so backward? An attack such as he initiates here is premature and should not succeed.",
+                "Develop all your pieces before starting any combinations!"
+            ],
+            "bg": [
+                "Хитър, но нелогичен ход. Белите заплашват да нападнат офицера с [[8.a5|1.1]]. Ако последва [[8...Bxa5|1.2]], с [[9.d5|1.3]] белите нападат коня, който защитава офицера. След [[9...Nd8|1.4]] те печелят фигура с [[10.Rxa5|1.5]]. Ако след [[8.a5|2.1]] черните играят [[8...Nxa5|2.2]], тогава [[9.Rxa5|2.3]] [[Bxa5|2.4]] [[10.Qa4+|2.5]] носи на белите две фигури срещу топ.",
+                "Но какво основание имат белите да търсят комбинации, когато толкова изостават в развитието? Такава прибързана атака не би трябвало да успее.",
+                "Развий всички свои фигури, преди да започнеш комбинации!"
+            ],
+            "lines": [
+                {
+                    "from": 13,
+                    "moves": "-- a5 Bxa5 !d5 Nd8 !Rxa5"
+                },
+                {
+                    "from": 13,
+                    "moves": "-- a5 Nxa5 !Rxa5 Bxa5 !Qa4+"
+                }
+            ]
+        },
+        {
+            "en": [
+                "Black prepares a retreat for his bishop. This does not violate the precept about making unnecessary pawn moves in the opening. Development is not meant to be routine or automatic; threats must always be countered first. If more justification is needed, consider that Black’s loss of time is compensated for by White’s fruitless [[7 a4|m13]] move."
+            ],
+            "bg": [
+                "Черните подготвят поле за отстъпление на офицера. Това не нарушава правилото да се избягват ненужните пешечни ходове в дебюта. Развитието не е механична процедура. На заплахите винаги трябва да се отговаря първо. Ако е нужно още едно основание, черните губят темпо, но белите също са изгубили темпо с безплодния ход [[7.a4|m13]]."
+            ],
+            "recommended": true
+        },
+        {
+            "en": [
+                "There is just a wee chance that Black will be tempted to take the pawn."
+            ],
+            "bg": [
+                "Остава съвсем малка вероятност черните да се изкушат да вземат пешката."
+            ],
+            "lines": [
+                {
+                    "from": 15,
+                    "moves": "Bxa5"
+                },
+                {
+                    "from": 15,
+                    "moves": "Nxa5"
+                }
+            ]
+        },
+        {
+            "en": [
+                "But Black does not bite!"
+            ],
+            "bg": [
+                "Но черните не се хващат на въдицата!"
+            ],
+            "recommended": true
+        },
+        {
+            "en": [
+                "A coffee-house move! Weak players make this move instinctively in dire dread of having a piece pinned.",
+                "It is better to submit to the pin – a temporary inconvenience – than to prevent it by a move that loosens the position of the pawns defending the king and weakens the structure permanently. Playing [[h3|m17]] or [[g3|1.1]] after castling creates an organic weakness that can never be remedied, as a pawn once advanced cannot retreat, and the position, once altered, cannot be restored. The pawn that has moved forward itself becomes a target for direct attack, while the square it guarded earlier (here it is g3) becomes a landing field for the enemy’s troops.",
+                "“You should never, unless of necessity or to gain an advantage, move the pawns in front of the castled king,” says Tarrasch, “for each pawn move loosens the position.”",
+                "Alekhine expresses it even more strongly:",
+                "“Always try to keep the three pawns in front of your castled king on their original squares as long as possible.”",
+                "Black can now speculate on breaking up White’s kingside by [[removing the h3-pawn|3.1]], even at the cost of a piece. The [[recapture|3.2]] tears open the g-file and exposes White’s king to attack. This plan is of course not to be put into action until more pieces are brought into play."
+            ],
+            "bg": [
+                "Ход от шахматното кафене! Слабите играчи го правят инстинктивно от страх да не им свържат фигура.",
+                "По-добре е да изтърпиш свръзката, която е временно неудобство, отколкото да я предотвратиш с ход, който разстройва пешките пред царя и трайно отслабва структурата. Ход като [[h3|m17]] или [[g3|1.1]] след рокадата създава постоянна слабост. Веднъж придвижена, пешката не може да се върне назад, а променената позиция не може да се възстанови. Самата напреднала пешка става пряка мишена, а полето, което е пазила по-рано, тук g3, се превръща в опорен пункт за противниковите фигури.",
+                "„Освен ако не е необходимо или няма да ти донесе предимство, никога не мести пешките пред рокиралия цар“, казва Тараш, „защото всеки пешечен ход разхлабва позицията.“",
+                "Алехин го формулира още по-категорично.",
+                "„Винаги се стреми трите пешки пред рокиралия ти цар да останат по началните си полета възможно най-дълго.“",
+                "Сега черните могат да замислят пробив на белия царски фланг, като [[премахнат пешката h3|3.1]], дори с цената на фигура. [[Ответното вземане|3.2]] ще отвори линията g и ще изложи белия цар на атака. Разбира се, този план трябва да се изпълни едва когато в игра се включат още фигури."
+            ],
+            "lines": [
+                {
+                    "from": 16,
+                    "moves": "g3"
+                },
+                {
+                    "from": 16,
+                    "moves": "-- !Bg4"
+                },
+                {
+                    "from": 23,
+                    "moves": "!Bxh3 !gxh3"
+                }
+            ]
+        },
+        {
+            "en": [
+                "The knight swings into the fray with an attack on the e-pawn.",
+                "The move is excellent and conforms with a useful general principle:",
+                "Develop with a threat whenever possible!",
+                "Remember that to meet the threat the opponent must drop whatever else he is doing."
+            ],
+            "bg": [
+                "Конят се хвърля в битката, като напада пешката e.",
+                "Ходът е отличен и следва един полезен общ принцип.",
+                "Когато е възможно, развивай със заплаха!",
+                "Помни, че за да отговори на заплахата, противникът трябва да остави настрана всичко останало, с което се занимава."
+            ],
+            "recommended": true,
+            "lines": [
+                {
+                    "from": 18,
+                    "moves": "-- !Nxe4"
+                }
+            ]
+        },
+        {
+            "en": [
+                "White exchanges, and opens up lines for his pieces. Unfortunately this reacts in Black’s favour, in accordance with the rule in these cases:",
+                "Open lines are to the advantage of the player whose development is superior."
+            ],
+            "bg": [
+                "Белите разменят пешки и отварят линии за фигурите си. За съжаление това е в полза на черните според правилото за такива случаи.",
+                "Отворените линии са в полза на страната с по-добре развити фигури."
+            ]
+        },
+        {
+            "en": [
+                "Much stronger than [[taking with the pawn|1.1]]. The knight on e5, beautifully centralized, radiates power in every direction (something a pawn cannot do).",
+                "The disappearance of White’s d-pawn has benefited Black’s bishop, hidden away at a7. Its range has been extended, so that it now controls the whole of the long diagonal leading to White’s f2-pawn – and the king is just behind the pawn!",
+                "What shall White do now? He has done nothing to relieve the plight of his e-pawn – it is still attacked by one of Black’s knights, while his bishop is threatened by the other."
+            ],
+            "bg": [
+                "Много по-силно от [[вземане с пешката|1.1]]. Конят на e5 е разположен отлично в центъра и действа във всички посоки — нещо, което пешката не може да прави.",
+                "Изчезването на бялата пешка d е от полза за черния офицер, скрит на a7. Обсегът му се увеличава и той вече контролира целия дълъг диагонал до бялата пешка f2. Точно зад нея е царят!",
+                "Какво да правят белите сега? Те не са направили нищо, за да облекчат положението на пешката си e. Единият черен кон още я напада, а другият заплашва белия офицер."
+            ],
+            "recommended": true,
+            "lines": [
+                {
+                    "from": 19,
+                    "moves": "dxe5"
+                },
+                {
+                    "from": 20,
+                    "moves": "-- !Nxe4"
+                },
+                {
+                    "from": 20,
+                    "moves": "-- !Nxc4"
+                }
+            ]
+        },
+        {
+            "en": [
+                "This looks plausible, as White gets rid of a powerfully placed piece, but in making this exchange, White’s own f3-knight, the best defender of the castled position, also comes off the board. The importance of holding on to the knight in such situations was pointed out by Steinitz more than seventy years ago, when he said, “Three unmoved pawns on the kingside in conjunction with a minor piece form a strong bulwark against an attack on that wing.” Tarrasch attests to the valuable properties of the f3-knight with a simple emphatic statement: “A knight at f3 [f6 for Black] is the best defence of a castled position on the kingside.”"
+            ],
+            "bg": [
+                "Ходът изглежда разумен. Белите премахват силно разположена фигура, но при размяната от дъската изчезва и собственият им кон от f3, най-добрият защитник на рокиралия цар. Преди повече от седемдесет години Щайниц изтъква колко важно е да се запази конят в такива позиции. „Три непреместени пешки на царския фланг заедно с лека фигура образуват здрава преграда срещу атака на този фланг.“ Тараш обобщава ползата от коня на f3 с категоричните думи „Кон на f3 [f6 за черните] е най-добрата защита на позицията след къса рокада.“"
+            ]
+        },
+        {
+            "en": [
+                "Observe that White’s knight has disappeared completely from the board, but Black’s knight has been replaced by another piece.",
+                "This new piece, the queen, is magnificently posted at e5. She dominates the centre, bears down on the hapless e-pawn, and is poised for quick action on any part of the board.",
+                "How does White solve the problems posed by the position of the menacing queen and the attacks on his e-pawn? He would love to dislodge the queen by [[12 f4|1.1]], but unfortunately the move is illegal. Can he save the pawn?"
+            ],
+            "bg": [
+                "Забележи, че белият кон е изчезнал напълно от дъската, докато черният е заменен от друга фигура.",
+                "Тази нова фигура, дамата, е чудесно разположена на e5. Тя владее центъра, притиска злощастната пешка e и е готова бързо да се включи в действие навсякъде по дъската.",
+                "Как белите да се справят със заплашителната дама и нападенията срещу пешката си e? С удоволствие биха прогонили дамата с [[12.f4|1.1]], но за съжаление ходът е недопустим. Могат ли да спасят пешката?"
+            ],
+            "recommended": true,
+            "lines": [
+                {
+                    "from": 22,
+                    "moves": "~f2f4"
+                }
+            ]
+        },
+        {
+            "en": [
+                "Desperately hoping that Black will snatch up the pawn by [[12...Nxe4|1.1]], when there would follow [[13 Nxe4|1.2]] [[Qxe4|1.3]] [[14 Re1|1.4]], and the pin wins the queen.",
+                "But Black is not interested in grabbing pawns. His positional superiority is great enough to justify looking for a combination that will conclusively force a win. His bishops exert terrific pressure on their respective diagonals (even though one bishop is still undeveloped!). Each of them attacks a pawn shielding the king. Black’s queen is ready to swing over to the kingside, while the knight can leap in if more help is needed. Black controls the centre, a condition that, Capablanca says, is essential for a successful attack against the king. In short, Black is entitled to a winning combination as reward for his methodical positional play.",
+                "The question is: is there a target available for the explosion of this pent-up power?"
+            ],
+            "bg": [
+                "Белите отчаяно се надяват черните да грабнат пешката с [[12...Nxe4|1.1]]. Тогава ще последва [[13.Nxe4|1.2]] [[Qxe4|1.3]] [[14.Re1|1.4]] и свръзката ще спечели дамата.",
+                "Черните обаче не се интересуват от лов на пешки. Позиционното им предимство е достатъчно голямо, за да потърсят комбинация, която да им осигури победа. Двата им офицера оказват огромен натиск по своите диагонали, макар единият още да не е развит! Всеки напада по една от пешките пред царя. Черната дама е готова да се прехвърли на царския фланг, а конят може да се включи със скок, ако е нужно подкрепление. Черните контролират центъра — условие, което според Капабланка е необходимо за успешна атака срещу царя. Накратко, черните заслужават печеливша комбинация като награда за методичната си позиционна игра.",
+                "Въпросът е дали има мишена, срещу която да се отприщи тази натрупана сила."
+            ],
+            "lines": [
+                {
+                    "from": 23,
+                    "moves": "Nxe4 !Nxe4 Qxe4 !Re1"
+                }
+            ]
+        },
+        {
+            "en": [
+                "Yes, indeed! The h-pawn, which innocently moved to h3 to prevent a pin!",
+                "Black removes the offending pawn – fit punishment for the crime of weakening White’s position and betraying his king."
+            ],
+            "bg": [
+                "Разбира се! Това е пешката h, която съвсем невинно отиде на h3, за да предотврати свръзка!",
+                "Черните премахват провинилата се пешка. Заслужено наказание за това, че е отслабила бялата позиция и е предала своя цар."
+            ],
+            "recommended": true
+        },
+        {
+            "en": [
+                "White must capture the bishop or be a pawn down with nothing to show for it."
+            ],
+            "bg": [
+                "Белите трябва да вземат офицера, иначе ще останат с пешка по-малко без компенсация."
+            ],
+            "recommended": true
+        },
+        {
+            "en": [
+                "A crashing entrance! Notice how Black has exploited the two main defects of [[9 h3|m17]]. He captured the h-pawn itself and utilized the g3-square, weakened by its advance, as a point of invasion."
+            ],
+            "bg": [
+                "Дамата нахлува с гръм и трясък! Виж как черните използваха и двата главни недостатъка на [[9.h3|m17]]. Те взеха самата пешка h, а отслабеното от настъплението ѝ поле g3 им послужи за нахлуване."
+            ],
+            "recommended": true
+        },
+        {
+            "en": [
+                "White may not [[take the queen|1.1]], as his f-pawn is pinned."
+            ],
+            "bg": [
+                "Белите не могат да [[вземат дамата|1.1]], защото пешката им f е свързана."
+            ],
+            "recommended": true,
+            "lines": [
+                {
+                    "from": 26,
+                    "moves": "~f2g3"
+                }
+            ]
+        },
+        {
+            "en": [
+                "Black destroys another defending pawn, further exposing the king."
+            ],
+            "bg": [
+                "Черните унищожават още една защитна пешка и оголват още повече царя."
+            ],
+            "recommended": true
+        },
+        {
+            "en": [
+                "White’s only move. In return for the sacrificed bishop, Black has two pawns and the attack."
+            ],
+            "bg": [
+                "Единственият ход за белите. Срещу жертвата на офицера черните са получили две пешки и атака."
+            ],
+            "recommended": true
+        },
+        {
+            "en": [
+                "Threatens mate on the move. White must guard against the [[threat at h2|1.1]] or give his king a flight-square. If he tries to give his king room by [[16 Re1|2.1]], he falls into [[16...Bxf2#|2.2]]. Hence..."
+            ],
+            "bg": [
+                "Заплашва мат в един ход. Белите трябва да [[покрият h2|1.1]] или да осигурят поле за отстъпление на царя. Ако се опитат да му освободят място с [[16.Re1|2.1]], следва [[16...Bxf2#|2.2]]. Затова…"
+            ],
+            "recommended": true,
+            "lines": [
+                {
+                    "from": 30,
+                    "moves": "-- !Qh2#"
+                },
+                {
+                    "from": 30,
+                    "moves": "Re1 !Bxf2#"
+                }
+            ]
+        },
+        {
+            "en": [
+                "To guard h2 and stop mate by the queen.",
+                "How does Black conclude the attack? He reasons it out this way: I have captured two of the pawns near the king. If I can remove the third pawn it will deprive the king of the last shred of protection, and he will be helpless. This last defender, the f-pawn, is attacked by my knight and bishop, and protected by his rook and king. I must either drive off one of the defenders or attack the pawn a third time. Perhaps I can do both!"
+            ],
+            "bg": [
+                "За да защити h2 и да предотврати мат с дамата.",
+                "Как черните ще довършат атаката? Те разсъждават така. „Взех две от пешките до царя. Ако премахна и третата, ще го лиша от последната му защита и той ще остане безпомощен. Този последен защитник, пешката f, е нападнат от коня и офицера ми, а го пазят топът и царят. Трябва или да прогоня единия защитник, или да нападна пешката за трети път. Може би мога да направя и двете!“"
+            ],
+            "recommended": true
+        },
+        {
+            "en": [
+                "Again exploiting the circumstance that the f-pawn is pinned, Black attacks it with a third piece, the queen."
+            ],
+            "bg": [
+                "Черните отново използват свръзката на пешката f и я нападат с трета фигура — дамата."
+            ],
+            "recommended": true
+        },
+        {
+            "en": [
+                "The king must move to the corner and desert the pawn. Only the rook defends it now, against an attack by queen, knight and bishop. The pawn must fall, and with it the game."
+            ],
+            "bg": [
+                "Царят трябва да отиде в ъгъла и да изостави пешката. Сега я пази само топът, а я нападат дама, кон и офицер. Пешката ще падне, а с нея и партията."
+            ],
+            "recommended": true
+        },
+        {
+            "en": [
+                "Covers the king’s flight-square, g1, and prevents him from returning there in answer to a check.",
+                "0-1",
+                "Black’s threat was [[18...Qh3+|1.1]] [[19 Nh2|1.2]] [[Qxh2#|1.3]]. As [[18 Rxf2|2.1]] runs into [[18...Nxf2#|2.2]], there was no escape."
+            ],
+            "bg": [
+                "Ходът покрива полето за отстъпление g1 и пречи на царя да се върне там в отговор на шах.",
+                "0-1",
+                "Черните заплашваха с [[18...Qh3+|1.1]] [[19.Nh2|1.2]] [[Qxh2#|1.3]]. След [[18.Rxf2|2.1]] идва [[18...Nxf2#|2.2]], така че спасение няма."
+            ],
+            "recommended": true,
+            "lines": [
+                {
+                    "from": 34,
+                    "moves": "-- !Qh3+ !Nh2 !Qxh2#"
+                },
+                {
+                    "from": 34,
+                    "moves": "Rxf2 !Nxf2#"
+                }
+            ]
+        }
+    ]
+}

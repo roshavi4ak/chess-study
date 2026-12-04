@@ -1,5 +1,7 @@
 "use client";
 
+import { recordStudentActivity } from "@/lib/recordStudentActivity";
+
 import { useEffect, useRef, useState } from "react";
 import { Chessboard } from "react-chessboard";
 import { useTranslations } from "next-intl";
@@ -56,8 +58,11 @@ export default function PawnWarsGame({ level, onComplete }: { level: PawnWarsLev
     }, [position, winner, board.ready]);
 
     useEffect(() => {
-        if (winner === "w" && board.ready && !reported.current) { reported.current = true; onComplete(3, moves); }
-        // Reported once, when the child wins.
+        if (!winner || !board.ready || reported.current) return;
+        reported.current = true;
+        if (winner === "w") onComplete(3, moves);
+        else recordStudentActivity({ action: "minigameFailed", subject: level.id });
+        // Reported once for each round.
         // eslint-disable-next-line react-hooks/exhaustive-deps
     }, [winner, board.ready]);
 
@@ -75,7 +80,7 @@ export default function PawnWarsGame({ level, onComplete }: { level: PawnWarsLev
                 <Chessboard options={{ id: `pawns-${level.id}`, position: pieces, allowDragging: false, onSquareClick, squareStyles }} />
             </div>
             {winner === "b" && (
-                <button type="button" onClick={() => { board.reset(); reported.current = false; setPosition(start()); setMoves(0); setSelected(null); }}
+                <button type="button" onClick={() => { recordStudentActivity({ action: "minigame", subject: level.id }); board.reset(); reported.current = false; setPosition(start()); setMoves(0); setSelected(null); }}
                     className="inline-flex items-center gap-1 px-4 py-2 rounded-lg bg-green-600 text-white font-bold">
                     <RotateCcw className="h-4 w-4" /> {t("tryAgain")}
                 </button>

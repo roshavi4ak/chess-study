@@ -11,20 +11,36 @@ export function useRace(code: string) {
     const [missing, setMissing] = useState(false);
     const [, setTick] = useState(0);
     const offset = useRef(0);
+    const previous = useRef<RaceView | null>(null);
+    const inFlight = useRef(false);
 
     const refresh = useCallback(async () => {
+        if (inFlight.current) return;
+        inFlight.current = true;
         try {
-            const response = await fetch(`/api/race/${encodeURIComponent(code)}`, { cache: "no-store" });
+            const last = previous.current;
+            const cached = last?.code === code ? last.contest?.activities : null;
+            const query = cached && last ? `?${new URLSearchParams({ deck: last.id, since: last.serverNow })}` : "";
+            const response = await fetch(`/api/race/${encodeURIComponent(code)}${query}`, { cache: "no-store" });
             if (response.status === 404) {
                 setMissing(true);
                 return;
             }
             if (!response.ok) return;
             const data = (await response.json()) as RaceView;
+            const changes = data.contest?.activityUpdates;
+            if (data.id === last?.id && data.contest && cached && changes) {
+                const tasks = changes.length ? [...cached] : cached;
+                for (const { index, view } of changes) if (tasks[index] && view.revision >= tasks[index].revision) tasks[index] = view;
+                data.contest.activities = tasks;
+            }
             offset.current = new Date(data.serverNow).getTime() - Date.now();
+            previous.current = data;
             setView(data);
         } catch {
             // A missed poll is fine; the next one catches up.
+        } finally {
+            inFlight.current = false;
         }
     }, [code]);
 

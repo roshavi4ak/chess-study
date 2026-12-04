@@ -1,4 +1,5 @@
 import type { StudentOverview } from "@/app/actions/assignments";
+import { activityResults, allActivityResults, isActivityKind, type ActivityResult } from "./studentActivity";
 
 export type DashboardParams = Record<string, string | string[] | undefined>;
 export type DashboardFilters = ReturnType<typeof parseDashboardFilters>;
@@ -13,7 +14,8 @@ export interface DashboardTeam {
 export function parseDashboardFilters(params: DashboardParams) {
     const value = (key: string) => typeof params[key] === "string" ? params[key] as string : "";
     const view = value("view");
-    const activity = value("activity");
+    const rawActivity = value("activity");
+    const activity = isActivityKind(rawActivity) ? rawActivity : "all" as const;
     const result = value("result");
     const period = value("period");
     const page = Number(value("page"));
@@ -22,8 +24,9 @@ export function parseDashboardFilters(params: DashboardParams) {
         student: value("student"),
         team: value("team"),
         q: value("q").trim().slice(0, 100),
-        activity: activity === "puzzle" || activity === "practice" ? activity : "all" as "all" | "puzzle" | "practice",
-        result: ["solved", "failed", "PERFECT", "COMPLETED", "PARTIAL"].includes(result) ? result : "all",
+        activity,
+        result: (activity === "all" ? allActivityResults : activityResults[activity] as readonly ActivityResult[]).includes(result as ActivityResult)
+            ? result as ActivityResult : "all" as const,
         period: period === "7" || period === "30" ? period : "all",
         page: Number.isSafeInteger(page) && page > 0 ? page : 1,
     };

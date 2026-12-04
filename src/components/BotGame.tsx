@@ -17,8 +17,16 @@ import type { BotProfile } from "@/lib/bots";
 import { useActivityChessnut } from "@/hooks/useActivityChessnut";
 import ActivityBoardPanel from "./ActivityBoardPanel";
 import { ChessnutSession } from "./ChessnutSession";
+import type { GameResult } from "@/lib/gameRecording";
 
-export type BotGameResult = "win" | "loss" | "draw";
+export type BotGameResult = GameResult;
+type BotGameProps = {
+    bot: BotProfile;
+    childColor: "w" | "b";
+    onFinish: (result: BotGameResult, moves: number, teaching: boolean) => void;
+    onSnapshot?: (game: Chess, result: BotGameResult | null) => void;
+    initialTeaching?: boolean;
+};
 type Line = "Greeting" | "Capture" | "Check" | "BotWins" | "ChildWins" | "Draw";
 
 const MIN_THINK_MS = 600;
@@ -31,11 +39,11 @@ async function pickMove(bot: BotProfile, fen: string, signal: AbortSignal) {
     return chooseBotMove(fen, bot.policy);
 }
 
-export default function BotGame({ bot, childColor, onFinish, initialTeaching = true }: { bot: BotProfile; childColor: "w" | "b"; onFinish: (result: BotGameResult, moves: number, teaching: boolean) => void; initialTeaching?: boolean }) {
-    return <ChessnutSession><BotGameContent bot={bot} childColor={childColor} onFinish={onFinish} initialTeaching={initialTeaching} /></ChessnutSession>;
+export default function BotGame(props: BotGameProps) {
+    return <ChessnutSession><BotGameContent {...props} /></ChessnutSession>;
 }
 
-function BotGameContent({ bot, childColor, onFinish, initialTeaching = true }: { bot: BotProfile; childColor: "w" | "b"; onFinish: (result: BotGameResult, moves: number, teaching: boolean) => void; initialTeaching?: boolean }) {
+function BotGameContent({ bot, childColor, onFinish, onSnapshot, initialTeaching = true }: BotGameProps) {
     const t = useTranslations("Bots");
     const tCoach = useTranslations("BotTeaching");
     const tPieces = useTranslations("LearningHelp");
@@ -78,17 +86,21 @@ function BotGameContent({ bot, childColor, onFinish, initialTeaching = true }: {
         onFinish(result, game.history().length, teachingUsed.current);
     }, [result, board.ready, game, onFinish]);
 
-    function end(outcome: BotGameResult) {
+    function end(outcome: BotGameResult, position: Chess) {
         if (finished.current) return;
         finished.current = true;
+        onSnapshot?.(position, outcome);
         setResult(outcome);
         setLine(outcome === "win" ? "ChildWins" : outcome === "loss" ? "BotWins" : "Draw");
     }
 
     function checkEnd(next: Chess) {
-        if (!next.isGameOver()) return false;
-        if (next.isCheckmate()) end(next.turn() === childColor ? "loss" : "win");
-        else end("draw");
+        if (!next.isGameOver()) {
+            onSnapshot?.(next, null);
+            return false;
+        }
+        if (next.isCheckmate()) end(next.turn() === childColor ? "loss" : "win", next);
+        else end("draw", next);
         return true;
     }
 
@@ -118,7 +130,7 @@ function BotGameContent({ bot, childColor, onFinish, initialTeaching = true }: {
             }, Math.max(0, MIN_THINK_MS - (Date.now() - started)));
         });
         return () => { cancelled = true; controller.abort(); if (timer) clearTimeout(timer); };
-        // checkEnd only reads refs and stable values.
+        // A reply belongs to the current round and is canceled when its board state changes.
         // eslint-disable-next-line react-hooks/exhaustive-deps
     }, [game, bot, botColor, result, board.ready]);
 
@@ -153,6 +165,7 @@ function BotGameContent({ bot, childColor, onFinish, initialTeaching = true }: {
         // Undo the bot's reply and the child's move, so it is the child's turn again.
         const keep = history.length - (game.turn() === childColor ? 2 : 1);
         history.slice(0, Math.max(0, keep)).forEach(move => next.move(move));
+        onSnapshot?.(next, null);
         setGame(next);
         setLastMove(null);
         setPending(null); setHintStage(0); setFeedback(null); setWrongPiece(false); locked.current = false;
@@ -231,7 +244,7 @@ function BotGameContent({ bot, childColor, onFinish, initialTeaching = true }: {
                                     <Undo2 className="h-4 w-4" /> {t("takeback")}
                                 </button>
                             )}
-                            <button type="button" onClick={() => end("loss")}
+                            <button type="button" onClick={() => end("loss", game)}
                                 className="inline-flex items-center gap-1 px-3 py-2 rounded-lg bg-gray-100 dark:bg-gray-700 text-sm font-medium">
                                 <Flag className="h-4 w-4" /> {t("resign")}
                             </button>

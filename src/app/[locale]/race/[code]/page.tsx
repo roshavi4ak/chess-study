@@ -10,10 +10,14 @@ import { useRace, secondsUntil } from "@/hooks/useRace";
 import { applyRaceEvent, comboProgress, newRacer, type RaceEvent, type RacerState } from "@/lib/puzzleRace";
 import QuickPuzzleBoard from "@/components/QuickPuzzleBoard";
 import RaceStandings from "@/components/RaceStandings";
+import ActivityContestPlay from "@/components/ActivityContestPlay";
+import { contestPlaces } from "@/lib/puzzleContest";
+import ContestPlay from "@/components/ContestPlay";
 
 export default function RacePage({ params }: { params: Promise<{ code: string }> }) {
     const { code } = use(params);
     const t = useTranslations("Race");
+    const tContest = useTranslations("Contest");
     const router = useRouter();
     const { data: session } = useSession();
     const { view, missing, refresh, now } = useRace(code);
@@ -30,6 +34,10 @@ export default function RacePage({ params }: { params: Promise<{ code: string }>
     const state = mine ?? (me ? { ...newRacer(), nextIndex: me.nextIndex, score: me.score, solved: me.solved, combo: me.combo, skipped: me.skipped } : newRacer());
     const puzzle = view.puzzles?.[state.nextIndex];
     const secondsLeft = secondsUntil(view.endsAt, now());
+    const isContest = view.mode === "CONTEST";
+    const myIndex = view.racers.findIndex(racer => racer.userId === me?.userId);
+    const myPlace = view.contest ? contestPlaces(view.racers.map(racer => ({ ...racer, clean: racer.score })), view.contest.tiebreak)[myIndex] : myIndex + 1;
+    const contestMsLeft = Math.max(0, new Date(view.endsAt ?? 0).getTime() - now());
 
     function answer(event: RaceEvent) {
         if (!view?.puzzles) return;
@@ -60,10 +68,10 @@ export default function RacePage({ params }: { params: Promise<{ code: string }>
     }
 
     return (
-        <main className="max-w-6xl mx-auto py-6 px-4 sm:px-6 space-y-6">
+        <main className={`max-w-6xl mx-auto px-4 sm:px-6 ${isContest && view.phase === "running" ? "py-3 sm:py-6 space-y-3 sm:space-y-6" : "py-6 space-y-6"}`}>
             <div className="flex flex-wrap justify-between items-center gap-2">
-                <h1 className="text-3xl font-bold text-gray-900 dark:text-white">🏁 {view.mode === "DUEL" ? t("duelTitle") : t("raceTitle")} <span className="text-gray-400">#{view.code}</span></h1>
-                <Link href="/race" className="text-blue-600 dark:text-blue-400 hover:underline">← {t("back")}</Link>
+                <h1 className={`${isContest && view.phase === "running" ? "text-xl sm:text-3xl" : "text-3xl"} font-bold text-gray-900 dark:text-white`}>{isContest ? `🏆 ${tContest(`kind_${(view.contest?.kind ?? "puzzle")}`)}` : `🏁 ${view.mode === "DUEL" ? t("duelTitle") : t("raceTitle")}`} <span className="text-gray-400">#{view.code}</span></h1>
+                {!(isContest && view.phase === "running") && <Link href="/race" className="text-blue-600 dark:text-blue-400 hover:underline">← {t("back")}</Link>}
             </div>
             {error && <p className="text-red-600 dark:text-red-400">{error}</p>}
 
@@ -75,8 +83,9 @@ export default function RacePage({ params }: { params: Promise<{ code: string }>
                                 <>
                                     <p className="text-xl font-bold">{t("joinedWaiting")}</p>
                                     <p className="text-gray-600 dark:text-gray-300">
-                                        {view.mode === "DUEL" ? t("duelShareCode", { code: view.code }) : t("waitForCoach")}
+                                        {view.mode === "DUEL" ? t("duelShareCode", { code: view.code }) : isContest ? tContest("waitForCoach") : t("waitForCoach")}
                                     </p>
+                                    {isContest && view.contest && <p className="text-gray-600 dark:text-gray-300">{tContest("rulesForKids", { count: view.contest.puzzleCount, minutes: Math.round(view.durationSec / 60) })}</p>}
                                     {view.mode === "DUEL" && view.isHost && (
                                         <button type="button" disabled={view.racers.length < 2} onClick={() => run(() => startRace(code))}
                                             className="px-6 py-3 rounded-lg bg-green-600 text-white text-lg font-bold hover:bg-green-700 disabled:opacity-50">
@@ -97,7 +106,13 @@ export default function RacePage({ params }: { params: Promise<{ code: string }>
                         </div>
                     )}
 
-                    {view.phase === "running" && view.joined && (
+                    {view.phase === "running" && view.joined && view.contest?.activities && (
+                        <ActivityContestPlay key={view.id} raceId={view.id} tasks={view.contest.activities} msLeft={contestMsLeft} />
+                    )}
+                    {view.phase === "running" && view.joined && isContest && view.puzzles && (
+                        <ContestPlay view={view} msLeft={contestMsLeft} />
+                    )}
+                    {view.phase === "running" && view.joined && !isContest && (
                         puzzle ? (
                             <div className="space-y-3">
                                 <div className="flex items-center gap-3">
@@ -120,11 +135,25 @@ export default function RacePage({ params }: { params: Promise<{ code: string }>
                             <p className="bg-white dark:bg-gray-800 rounded-lg shadow p-6 text-center text-xl font-bold">{t("allDone")}</p>
                         )
                     )}
-                    {view.phase === "running" && !view.joined && (
+                    {view.phase === "running" && !view.joined && (isContest ? (
+                        <div className="bg-white dark:bg-gray-800 rounded-lg shadow p-6 text-center space-y-4">
+                            <p>{tContest("lateJoin")}</p>
+                            <button type="button" onClick={() => join(code)} className="px-6 py-3 rounded-lg bg-blue-600 text-white text-lg font-bold hover:bg-blue-700">{t("join")}</button>
+                        </div>
+                    ) : (
                         <p className="bg-white dark:bg-gray-800 rounded-lg shadow p-6 text-center">{t("alreadyStarted")}</p>
+                    ))}
+
+                    {view.phase === "finished" && isContest && (
+                        <div className="bg-white dark:bg-gray-800 rounded-lg shadow p-6 text-center space-y-3">
+                            <p className="text-5xl">🎉</p>
+                            <p className="text-2xl font-bold">{tContest("finished")}</p>
+                            {me && <p className="text-xl">{tContest("yourResult", { clean: me.score, solved: me.solved, place: myPlace })}</p>}
+                            {view.isHost && <Link href={`/race/contest/${view.id}`} className="inline-block text-blue-600 dark:text-blue-400 hover:underline">{tContest("openResults")} →</Link>}
+                        </div>
                     )}
 
-                    {view.phase === "finished" && (
+                    {view.phase === "finished" && !isContest && (
                         <div className="bg-white dark:bg-gray-800 rounded-lg shadow p-6 text-center space-y-4">
                             <p className="text-5xl">🎉</p>
                             {me && <p className="text-2xl font-bold">{t("yourScore", { score: me.score, place: view.racers.findIndex(racer => racer.userId === me.userId) + 1 })}</p>}

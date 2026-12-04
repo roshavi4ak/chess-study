@@ -7,6 +7,8 @@ import { createAssignment, updateAssignment, type AssignmentInput } from "@/app/
 import { Link } from "@/i18n/navigation";
 import { HOMEWORK_ACTIVITIES, isHomeworkActivity } from "@/lib/assignments";
 import { CURRICULUM } from "@/lib/curriculum";
+import { DEFAULT_QUIZ_LENGTH, isQuizSection, isVisualQuizLevel, isVisualQuizTag, MAX_QUIZ_SECTIONS, MIXED_QUIZ_TAG, quizQuestionCount, type QuizSection } from "@/lib/visualQuizLevels";
+import QuizSectionFields from "@/components/QuizSectionFields";
 
 interface AssignmentFormProps {
     students: { id: string; name: string | null }[];
@@ -16,7 +18,7 @@ interface AssignmentFormProps {
     minDueOn: string;
     // On a student's profile: homework only for that student, optionally pre-filled from a suggestion.
     fixedStudentId?: string;
-    initial?: Partial<Pick<AssignmentInput, "kind" | "practiceId" | "tag" | "target" | "note">>;
+    initial?: Partial<Pick<AssignmentInput, "kind" | "practiceId" | "tag" | "target" | "note" | "quizSections">>;
     initialData?: AssignmentInput & { id: string };
 }
 
@@ -28,6 +30,7 @@ export default function AssignmentForm({ students, practices, tags, defaultDueOn
     const t = useTranslations("CoachHomework");
     const tCategories = useTranslations("PuzzleCategories");
     const tLevels = useTranslations("Levels");
+    const tQuiz = useTranslations("VisualQuiz");
     const router = useRouter();
     const locale = useLocale();
     const [pending, startTransition] = useTransition();
@@ -37,12 +40,16 @@ export default function AssignmentForm({ students, practices, tags, defaultDueOn
     const [studentId, setStudentId] = useState(initialData?.studentId ?? fixedStudentId ?? "");
     const [practiceId, setPracticeId] = useState(initial?.practiceId ?? practices[0]?.id ?? "");
     const [tag, setTag] = useState(initial?.kind === "PUZZLE_THEME" && initial.tag ? initial.tag : tags[0] ?? "");
-    const [activity, setActivity] = useState(isHomeworkActivity(initial?.tag) && initial?.kind === "ACTIVITY" ? initial.tag : "STREAK");
+    const oldQuizLevel = initial?.kind === "ACTIVITY" ? initial.tag?.split(":")[1] : undefined;
+    const legacyLevel = isVisualQuizTag(initial?.tag) && isVisualQuizLevel(oldQuizLevel) ? oldQuizLevel : undefined;
+    const [activity, setActivity] = useState(isHomeworkActivity(initial?.tag) && initial?.kind === "ACTIVITY" ? isVisualQuizTag(initial.tag) ? MIXED_QUIZ_TAG : initial.tag : "STREAK");
+    const [quizSections, setQuizSections] = useState<QuizSection[]>(initial?.quizSections ?? [{ level: legacyLevel ?? "medium", topic: "", count: DEFAULT_QUIZ_LENGTH }]);
     const [levelId, setLevelId] = useState(initial?.kind === "LEVEL" && initial.tag ? initial.tag : CURRICULUM[0].id);
     const [target, setTarget] = useState(initial?.target ?? DEFAULT_TARGET[initial?.kind ?? "PRACTICE"]);
     const [dueOn, setDueOn] = useState(initialData?.dueOn ?? defaultDueOn);
     const [note, setNote] = useState(initial?.note ?? "");
     const chooseKind = (next: AssignmentInput["kind"]) => { setKind(next); setTarget(DEFAULT_TARGET[next]); };
+    const visualQuiz = kind === "ACTIVITY" && isVisualQuizTag(activity);
 
     function submit(event: React.FormEvent) {
         event.preventDefault();
@@ -50,14 +57,21 @@ export default function AssignmentForm({ students, practices, tags, defaultDueOn
         setSaved(false);
         startTransition(async () => {
             try {
-                const input = { studentId: studentId || null, kind, practiceId, tag: kind === "LEVEL" ? levelId : kind === "ACTIVITY" ? activity : tag, target, dueOn, note };
+                const keepLegacy = legacyLevel && quizSections.length === 1 && quizSections[0].level === legacyLevel &&
+                    quizSections[0].topic === "" && quizSections[0].count === DEFAULT_QUIZ_LENGTH;
+                const activityTag = visualQuiz && keepLegacy ? `quiz:${legacyLevel}` : activity;
+                const input = { studentId: studentId || null, kind, practiceId, tag: kind === "LEVEL" ? levelId : kind === "ACTIVITY" ? activityTag : tag,
+                    target: visualQuiz ? 1 : target, dueOn, note, ...(visualQuiz && !keepLegacy ? { quizSections } : {}) };
+                const result = initialData ? await updateAssignment(initialData.id, input) : await createAssignment(input);
+                if (result?.shortage) {
+                    setError(tQuiz("sectionCapacity", result.shortage));
+                    return;
+                }
                 if (initialData) {
-                    await updateAssignment(initialData.id, input);
                     router.push(`/${locale}/coach/assignments`);
                     router.refresh();
                     return;
                 }
-                await createAssignment(input);
                 setNote("");
                 setSaved(true);
                 router.refresh();
@@ -127,7 +141,8 @@ export default function AssignmentForm({ students, practices, tags, defaultDueOn
                     <label className="space-y-1 text-sm font-medium">
                         <span>{t("activity")}</span>
                         <select value={activity} onChange={e => { if (isHomeworkActivity(e.target.value)) setActivity(e.target.value); }} className={fieldClass}>
-                            {Object.keys(HOMEWORK_ACTIVITIES).map(item => <option key={item} value={item}>{t(`activity_${item}`)}</option>)}
+                            {Object.keys(HOMEWORK_ACTIVITIES).filter(item => !isVisualQuizTag(item)).map(item => <option key={item} value={item}>{t(`activity_${item}`)}</option>)}
+                            <option value={MIXED_QUIZ_TAG}>{t("visualQuiz")}</option>
                         </select>
                     </label>
                 ) : (
@@ -139,7 +154,25 @@ export default function AssignmentForm({ students, practices, tags, defaultDueOn
                     </label>
                 )}
 
-                {kind !== "LEVEL" && (
+                {visualQuiz && <fieldset className="space-y-3 sm:col-span-2">
+                    <legend className="font-semibold">{tQuiz("sections")}</legend>
+                    <p className="text-sm text-slate-600 dark:text-slate-300">{tQuiz("mixHelp")}</p>
+                    {quizSections.map((section, index) => <div key={index} className="space-y-2 rounded-lg border border-slate-200 p-3 dark:border-slate-700">
+                        <QuizSectionFields section={section} fieldClass={fieldClass} change={change => {
+                            setQuizSections(previous => previous.map((item, position) => position === index ? { ...item, ...change } : item));
+                        }} />
+                        {quizSections.length > 1 && <button type="button" className="text-sm text-red-700 dark:text-red-300" onClick={() => {
+                            setQuizSections(previous => previous.filter((_, position) => position !== index));
+                        }}>{tQuiz("removeSection", { section: index + 1 })}</button>}
+                    </div>)}
+                    <div className="flex flex-wrap items-center gap-3">
+                        <button type="button" disabled={quizSections.length >= MAX_QUIZ_SECTIONS} className="rounded bg-indigo-50 px-3 py-2 text-sm text-indigo-800 disabled:opacity-50 dark:bg-indigo-950 dark:text-indigo-200"
+                            onClick={() => setQuizSections(previous => [...previous, { level: "medium", topic: "", count: 4 }])}>{tQuiz("addSection")}</button>
+                        <p className="text-sm">{tQuiz("totalQuestions", { count: quizQuestionCount(quizSections) })}</p>
+                    </div>
+                </fieldset>}
+
+                {kind !== "LEVEL" && !visualQuiz && (
                     <label className="space-y-1 text-sm font-medium">
                         <span>{kind === "PRACTICE" ? t("targetLines") : kind === "ACTIVITY" ? t("targetSessions") : t("targetPuzzles")}</span>
                         <input type="number" min={1} max={50} value={target} onChange={e => setTarget(Number(e.target.value))} className={fieldClass} required />
@@ -160,7 +193,7 @@ export default function AssignmentForm({ students, practices, tags, defaultDueOn
             {error && <p role="alert" className="text-sm text-red-600 dark:text-red-400">{error}</p>}
             {saved && <p className="text-sm text-green-700 dark:text-green-400">{t("saved")}</p>}
 
-            <button type="submit" disabled={pending} className="px-4 py-2 rounded-lg bg-blue-600 text-white font-medium hover:bg-blue-700 disabled:opacity-50">
+            <button type="submit" disabled={pending || (visualQuiz && !quizSections.every(isQuizSection))} className="px-4 py-2 rounded-lg bg-blue-600 text-white font-medium hover:bg-blue-700 disabled:opacity-50">
                 {pending ? t("saving") : t(initialData ? "saveChanges" : "assign")}
             </button>
             {initialData && <Link href="/coach/assignments" className="ml-4 text-sm text-blue-600 dark:text-blue-400">{t("cancel")}</Link>}

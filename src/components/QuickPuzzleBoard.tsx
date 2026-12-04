@@ -4,6 +4,7 @@ import { useEffect, useRef, useState } from "react";
 import { Chess } from "chess.js";
 import { Chessboard } from "react-chessboard";
 import { useLegalMoves } from "@/hooks/useLegalMoves";
+import PromotionPicker from "@/components/PromotionPicker";
 import { useActivityChessnut } from "@/hooks/useActivityChessnut";
 import ActivityBoardPanel from "./ActivityBoardPanel";
 import type { ExerciseReview, MoveError } from "@/lib/attemptMoves";
@@ -66,7 +67,7 @@ export default function QuickPuzzleBoard({ fen, solution, onResult, disabled, bo
         const attempt = new Chess(game.fen());
         let move;
         try {
-            move = attempt.move({ from, to, promotion: promotion ?? "q" });
+            move = attempt.move({ from, to, promotion });
         } catch {
             return false;
         }
@@ -90,13 +91,19 @@ export default function QuickPuzzleBoard({ fen, solution, onResult, disabled, bo
         return true;
     }
 
-    const { onSquareClick, onPieceClick, onPieceDrop, optionSquares } = useLegalMoves({ game, onMove: handleMove, boardOrientation: orientation });
     const board = useActivityChessnut({
         fen: game.fen(), active: boardSupport,
         canMove: !disabled && !done && index > 0 && index < moves.length && index % 2 === 1,
         expectedMoves: moves[index] ? [moves[index]] : [], onMove: move => handleMove(move, true),
         syncMove: index % 2 === 1 ? moves[index - 1] : undefined,
         completion: result ? fen : undefined,
+    });
+    const canMoveOnScreen = (!boardSupport || !board.enabled) && !disabled && !done && index % 2 === 1 && index < moves.length;
+    const { onSquareClick, onPieceDrop, optionSquares, promotionChoice } = useLegalMoves({
+        game,
+        onMove: handleMove,
+        choosePromotion: true,
+        disabled: !canMoveOnScreen,
     });
     useEffect(() => {
         if (result === null || reported.current || (boardSupport && !board.ready)) return;
@@ -119,14 +126,14 @@ export default function QuickPuzzleBoard({ fen, solution, onResult, disabled, bo
                     id: "quick-puzzle",
                     position: game.fen(),
                     boardOrientation: orientation,
-                    onPieceDrop: (args) => { if (!boardSupport || !board.enabled) void onPieceDrop(args); return false; },
-                    onSquareClick: !boardSupport || !board.enabled ? onSquareClick : undefined,
-                    onPieceClick: !boardSupport || !board.enabled ? onPieceClick : undefined,
+                    onPieceDrop: (args) => { void onPieceDrop(args); return false; },
+                    onSquareClick,
                     squareStyles: { ...squareStyles, ...optionSquares },
-                    allowDragging: (!boardSupport || !board.enabled) && !disabled && !done,
+                    allowDragging: canMoveOnScreen && !promotionChoice,
                     animationDurationInMs: 150,
                 }}
             />
+            {promotionChoice && <PromotionPicker {...promotionChoice} />}
         </div>
         </div>
     );

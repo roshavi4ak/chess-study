@@ -1,5 +1,6 @@
 import { levelKey } from "./curriculum";
 import { isCompletion, type PlaySessionRecord, type PracticeAttemptRecord, type PuzzleAttemptRecord } from "./dailyMission";
+import { isVisualQuizTag, MIXED_QUIZ_TAG, type QuizMix } from "./visualQuizLevels";
 
 export const HOMEWORK_ACTIVITIES = {
     STREAK: "/fun/streak",
@@ -11,10 +12,21 @@ export const HOMEWORK_ACTIVITIES = {
     MINIGAME: "/games",
     RACE: "/race",
     DUEL: "/race",
+    "quiz:easy": "/fun/visual-quiz?level=easy",
+    "quiz:medium": "/fun/visual-quiz?level=medium",
+    "quiz:hard": "/fun/visual-quiz?level=hard",
+    "quiz:very-hard": "/fun/visual-quiz?level=very-hard",
+    "quiz:expert": "/fun/visual-quiz?level=expert",
+    [MIXED_QUIZ_TAG]: "/fun/visual-quiz",
 } as const;
 
 export function isHomeworkActivity(tag: string | null | undefined): tag is keyof typeof HOMEWORK_ACTIVITIES {
     return !!tag && Object.prototype.hasOwnProperty.call(HOMEWORK_ACTIVITIES, tag);
+}
+
+export function homeworkActivityHref(tag: keyof typeof HOMEWORK_ACTIVITIES, assignmentId: string) {
+    const href = HOMEWORK_ACTIVITIES[tag];
+    return isVisualQuizTag(tag) ? `${href}${href.includes("?") ? "&" : "?"}assignment=${encodeURIComponent(assignmentId)}` : href;
 }
 
 export interface AssignmentRecord {
@@ -24,6 +36,7 @@ export interface AssignmentRecord {
     practiceId: string | null;
     practiceName: string | null;
     tag: string | null; // Puzzle theme, or the level id for LEVEL homework
+    quizMix?: QuizMix;
     target: number;
     note: string | null;
     dueOn: string; // Sofia calendar day, inclusive
@@ -54,7 +67,11 @@ export function getAssignmentProgress(
     } else if (assignment.kind === "LEVEL") {
         done = playSessions.some(session => session.kind === "LEVEL_TEST" && session.won && session.key === levelKey(assignment.tag ?? "") && session.createdAt.getTime() >= since) ? 1 : 0;
     } else if (assignment.kind === "ACTIVITY") {
-        done = playSessions.filter(session => session.kind === assignment.tag && session.createdAt.getTime() >= since).length;
+        const quiz = isVisualQuizTag(assignment.tag);
+        const mixedKey = assignment.quizMix && `${MIXED_QUIZ_TAG}:${assignment.id}:${assignment.quizMix.revision}`;
+        done = playSessions.filter(session => session.createdAt.getTime() >= since && (quiz
+            ? session.kind === "VISUAL_QUIZ" && (assignment.tag === MIXED_QUIZ_TAG ? session.key === mixedKey : session.key === `${assignment.tag}:${assignment.id}` || session.key === assignment.tag)
+            : session.kind === assignment.tag)).length;
     } else {
         done = puzzleAttempts
             .filter(attempt => assignment.tag && attempt.tags.includes(assignment.tag) && attempt.createdAt.getTime() >= since)

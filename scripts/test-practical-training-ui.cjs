@@ -6,7 +6,7 @@ for(const key of ['window','self','document','navigator','HTMLElement','Node','E
 globalThis.IS_REACT_ACT_ENVIRONMENT=true;
 const React=require('react');const {render,screen,fireEvent,waitFor,cleanup,act,within}=require('@testing-library/react');
 const {NextIntlClientProvider}=require('next-intl');const {Chess}=require('chess.js');
-let saves, requests, botReply, session, randomStart;
+let saves, requests, activityEvents, botReply, session, randomStart;
 const realFetch=globalThis.fetch;
 const cache=new Map();
 function Board({options}) {
@@ -21,6 +21,7 @@ const boundaries={
     'next-auth/react':{useSession:()=>({data:session,status:session?'authenticated':'unauthenticated'})},
     '@/i18n/navigation':{Link:({href,children,...props})=>React.createElement('a',{href,...props},children)},
     '@/app/actions/play':{recordPlaySession:async data=>{saves.push(data);},getPersonalBests:async()=>({byKey:{}})},
+    '@/lib/recordStudentActivity':{recordStudentActivity:event=>activityEvents.push(event)},
     '@/lib/botEngine':{chooseBotMove:fen=>botReply(fen)},
     '@/lib/trainingEngine':{trainingMove:(fen,signal)=>new Promise(resolve=>{requests.push({fen,signal,resolve});}),trainingAnalysis:(fen,signal)=>new Promise(resolve=>{requests.push({fen,signal,resolve,analysis:true});})},
     '@/lib/endgameClient':{endgameMove:(fen,signal)=>new Promise(resolve=>{requests.push({fen,signal,resolve});}),endgameAdvice:(fen,signal)=>new Promise(resolve=>{requests.push({fen,signal,resolve,advice:true});})},
@@ -49,12 +50,13 @@ const messages=Object.fromEntries(['en','bg'].map(locale=>[locale,require(`../me
 const localized=(component,locale)=>React.createElement(NextIntlClientProvider,{locale,messages:messages[locale],timeZone:'Europe/Sofia'},component);
 const move=async(id,uci)=>act(async()=>fireEvent.click(within(screen.getByTestId(id)).getByRole('button',{name:uci})));
 function practice(locale='en') {fireEvent.click(screen.getByRole('button',{name:messages[locale].EndgameLessons.try}));}
-beforeEach(()=>{saves=[];requests=[];session={user:{id:'student'}};randomStart=challenge=>challenge.fen;globalThis.fetch=realFetch;botReply=fen=>{const game=new Chess(fen);return game.moves({verbose:true}).map(m=>m.from+m.to+(m.promotion??''))[0];};});
+beforeEach(()=>{saves=[];requests=[];activityEvents=[];session={user:{id:'student'}};randomStart=challenge=>challenge.fen;globalThis.fetch=realFetch;botReply=fen=>{const game=new Chess(fen);return game.moves({verbose:true}).map(m=>m.from+m.to+(m.promotion??''))[0];};});
 afterEach(()=>{cleanup();globalThis.fetch=realFetch;});
 for(const locale of ['en','bg']) test(`${locale}: endgame plays to actual mate and records an unrated activity once`,async()=>{
     render(localized(React.createElement(EndgameTrainer),locale));
     fireEvent.click(screen.getByRole('button',{name:messages[locale].Endgames.rookMate.title}));
     practice(locale);
+    assert.deepEqual(activityEvents,[{action:'endgameLesson',subject:'rookMate'},{action:'endgame',subject:'rookMate'}]);
     await move('endgame-board','f5g6');assert.equal(requests.length,1);
     await act(async()=>requests[0].resolve('h8g8'));
     await move('endgame-board','a1a8');
@@ -128,6 +130,23 @@ test('resigning cancels a pending engine reply and cannot change the final board
 });
 
 const puzzleGroups=require('./fixtures/defense-puzzles.json');
+test('a final defense puzzle checkmate with a different piece earns credit without the engine', async () => {
+    const puzzles = puzzleGroups.find(group => group.level === 2).puzzles;
+    const mate = {
+        ...puzzles[0],
+        fen: '6k1/5Q2/6K1/8/8/8/8/R7 b - - 0 1', setup: 'g8h8', moves: ['f7g7'], side: 'w',
+    };
+    globalThis.fetch = async () => ({ ok: true, json: async () => ({ puzzles: [mate, ...puzzles.slice(1)] }) });
+    render(localized(React.createElement(DefenseTrainer), 'en'));
+    fireEvent.click(screen.getByRole('button', { name: 'Level 2' }));
+    await screen.findByTestId('defense-puzzle-board');
+    fireEvent.click(screen.getByRole('button', { name: messages.en.Defense.showMove }));
+    await move('defense-puzzle-board', 'a1a8');
+    assert.equal(requests.length, 0);
+    assert(new Chess(screen.getByTestId('defense-puzzle-board').dataset.position).isCheckmate());
+    assert(screen.getByText(messages.en.Defense.independent));
+});
+
 for(const locale of ['en','bg']) for(const level of [2,10]) test(`${locale}: defense level ${level} uses real puzzles, plays the full line, saves level progress and requests a fresh round`,async()=>{
     const puzzles=puzzleGroups.find(g=>g.level===level).puzzles;const urls=[];
     globalThis.fetch=async url=>{urls.push(url);return{ok:true,json:async()=>({puzzles})};};
@@ -146,6 +165,7 @@ for(const locale of ['en','bg']) for(const level of [2,10]) test(`${locale}: def
     assert.equal(saves[0].key,`defense:level:${level}`);assert.equal(saves[0].details.level,level);assert.equal(saves[0].score,3);
     fireEvent.click(screen.getByRole('button',{name:messages[locale].Defense.newRound}));
     await waitFor(()=>assert.equal(urls.length,2));assert(urls[1].includes(encodeURIComponent(puzzles[0].id)));
+    assert.deepEqual(activityEvents,Array.from({length:2},()=>({action:'defense',subject:String(level)})));
 });
 test('switching defense levels cancels a load and a late response cannot replace the new level',async()=>{
     const loads=[];globalThis.fetch=(url,options)=>new Promise(resolve=>loads.push({url,signal:options.signal,resolve}));

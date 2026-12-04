@@ -1,5 +1,6 @@
 "use client";
 
+import { recordStudentActivity } from "@/lib/recordStudentActivity";
 import { useEffect, useState } from "react";
 import { useTranslations } from "next-intl";
 import { Link } from "@/i18n/navigation";
@@ -23,6 +24,7 @@ export default function NotationPage() {
     }, []);
 
     function start(direction: NotationDirection, level: NotationLevel) {
+        recordStudentActivity({ action: "notation", subject: notationKey(direction, level) });
         setPlaying({ direction, level });
         setResult(null);
         setRound(round + 1);

@@ -9,6 +9,7 @@ import {
     COUNTDOWN_SECONDS, DUEL_SECONDS, LATE_GRACE_MS, MAX_RACERS, RACE_PUZZLES, RACE_SECONDS,
     applyRaceEvent, racePhase, randomRaceCode, type RaceEvent,
 } from "@/lib/puzzleRace";
+import { MAX_CONTESTANTS } from "@/lib/puzzleContest";
 
 // Difficulty presets a coach can pick for a club race (start rating; the ladder climbs from there).
 const RACE_LEVELS = { easy: 600, medium: 1000, hard: 1400 } as const;
@@ -60,9 +61,11 @@ export async function joinRace(code: string): Promise<{ ok: true } | { ok: false
     if (!race) return { ok: false, reason: "notFound" };
     if (!race.clubId || !(user.clubs ?? []).some(club => club.id === race.clubId)) return { ok: false, reason: "notFound" };
     if (race.entries.some(entry => entry.userId === user.id)) return { ok: true };
-    if (racePhase(race, new Date()) !== "waiting") return { ok: false, reason: "started" };
+    // Contests last long enough that a child arriving late (or on a second device) may still join.
+    const phase = racePhase(race, new Date());
+    if (phase !== "waiting" && !(race.mode === "CONTEST" && phase !== "finished")) return { ok: false, reason: "started" };
     // A club race is only for the host's club; duels are between any two children of the same club.
-    const limit = race.mode === "DUEL" ? 2 : MAX_RACERS;
+    const limit = race.mode === "DUEL" ? 2 : race.mode === "CONTEST" ? MAX_CONTESTANTS : MAX_RACERS;
     if (race.entries.length >= limit) return { ok: false, reason: "full" };
     await prisma.puzzleRaceEntry.create({ data: { raceId: race.id, userId: user.id! } });
     return { ok: true };
@@ -90,7 +93,7 @@ export async function submitRaceEvent(code: string, event: RaceEvent): Promise<b
     const now = Date.now();
     if (now < race.startsAt.getTime() || now > race.endsAt.getTime() + LATE_GRACE_MS) return false;
     const entry = race.entries.find(item => item.userId === user.id);
-    if (!entry) return false;
+    if (!entry || race.mode === "CONTEST") return false;
     const next = applyRaceEvent(entry, event, race.puzzleIds.length);
     if (!next) return false;
     // Only applies if no other answer for this racer was saved in between.
@@ -106,6 +109,7 @@ export async function createRematch(code: string): Promise<{ code: string }> {
     const user = await requireUser();
     const race = await findRace(code);
     if (!race || race.hostId !== user.id) throw new Error("Only the host can start a rematch");
+    if (race.mode === "CONTEST") throw new Error("Contests have no rematch; create a new contest");
     if (!race.clubId || !(user.clubs ?? []).some(club => club.id === race.clubId)) throw new Error("Unknown club");
     if (race.nextRaceId) {
         const existing = await prisma.puzzleRace.findUnique({ where: { id: race.nextRaceId }, select: { code: true } });

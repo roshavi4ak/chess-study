@@ -44,9 +44,9 @@ export default async function OpeningPage({ params }: PageProps) {
 
                 <div className="flex justify-center">
                     {opening.steps.length > 0 ? (
-                        <OpeningStepViewer steps={opening.steps} />
+                        <OpeningStepViewer key={id} openingId={id} steps={opening.steps} />
                     ) : (
-                        <OpeningViewer pgn={opening.pgn} />
+                        <OpeningViewer key={id} openingId={id} pgn={opening.pgn} />
                     )}
                 </div>
             </div>

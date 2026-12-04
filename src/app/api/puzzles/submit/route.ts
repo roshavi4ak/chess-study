@@ -98,6 +98,7 @@ export async function POST(request: Request) {
                     userId: session.user.id,
                     puzzleId: puzzleId,
                     success: success,
+                    ...(review ? { isReview: true } : {}),
                     ...(moveErrors !== undefined ? { moveErrors } : {}),
                     points: 0,
                     challengePoints: 0, // No competition points for retries, hints, or reviews.

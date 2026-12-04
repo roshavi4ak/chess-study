@@ -1,5 +1,6 @@
 "use client";
 
+import { recordStudentActivity } from "@/lib/recordStudentActivity";
 import { ChessnutSession } from "@/components/ChessnutSession";
 
 import { use, useEffect, useState } from "react";
@@ -36,6 +37,9 @@ function WorldPageContent({ params }: { params: Promise<{ world: string }> }) {
     const level = levelIndex !== null ? world.levels[levelIndex] : null;
 
     function open(index: number) {
+        const selected = world?.levels[index];
+        if (!selected) return;
+        recordStudentActivity({ action: "minigame", subject: selected.id });
         setLevelIndex(index);
         setResult(null);
         setRound(round + 1);
@@ -44,7 +48,10 @@ function WorldPageContent({ params }: { params: Promise<{ world: string }> }) {
     function onComplete(earned: number, moves: number) {
         if (!level) return;
         setResult(earned);
-        if (earned <= 0) return;
+        if (earned <= 0) {
+            recordStudentActivity({ action: "minigameFailed", subject: level.id });
+            return;
+        }
         const key = miniKey(level.id);
         setStars(previous => ({ ...previous, [key]: Math.max(previous[key] ?? 0, earned) }));
         recordPlaySession({ kind: "MINIGAME", key, score: earned, details: { moves } }).catch(error => console.error("Failed to save mini-game:", error));

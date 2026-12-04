@@ -141,7 +141,7 @@ export interface StudentProfile {
     recentPlay: ProfilePlay[];
     levelTests: { levelId: string; score: number; passed: boolean; createdAt: Date }[];
     levelPractice: Record<string, number>; // practice rounds per level id
-    games: { id: string; lichessGameId: string; opponentName: string | null; playerColor: string; result: string | null; openingName: string | null; playedAt: Date }[];
+    games: { id: string; source: string | null; lichessGameId: string | null; opponentId: string | null; opponentName: string | null; playerColor: string; result: string | null; status: string | null; openingName: string | null; playedAt: Date }[];
     homework: (AssignmentProgress & { coachId: string; coachName: string | null })[];
     suggestions: Suggestion[];
     timeline: TimelineEvent[];
@@ -166,7 +166,9 @@ function lineMoves(path: { fen: string; move: string | null }[]): string {
 }
 
 // Null unless the child is a student of the given club, so a coach never sees another club's children.
-export async function loadStudentProfile(studentId: string, clubId: string): Promise<StudentProfile | null> {
+export const GAMES_PAGE_SIZE = 30;
+
+export async function loadStudentProfile(studentId: string, clubId: string, gamePage = 1): Promise<StudentProfile | null> {
     const user = await prisma.user.findFirst({
         where: { id: studentId, ...clubStudentsWhere(clubId) },
         select: {
@@ -178,7 +180,7 @@ export async function loadStudentProfile(studentId: string, clubId: string): Pro
 
     const now = new Date();
     const today = sofiaDay(now);
-    const [practiceRows, puzzleRows, playRows, openingRows, gameRows, assignmentRows, league, level] = await Promise.all([
+    const [practiceRows, puzzleRows, playRows, openingRows, gameRows, gameCount, assignmentRows, league, level] = await Promise.all([
         prisma.practiceAttempt.findMany({
             where: { userId: studentId },
             select: { id: true, practiceId: true, nodeId: true, status: true, mistakes: true, createdAt: true },
@@ -199,7 +201,14 @@ export async function loadStudentProfile(studentId: string, clubId: string): Pro
             select: { viewCount: true, completed: true, lastViewedAt: true, opening: { select: { id: true, name: true } } },
             orderBy: { lastViewedAt: "desc" },
         }),
-        prisma.gameRecord.findMany({ where: { userId: studentId }, orderBy: { playedAt: "desc" }, take: 50 }),
+        prisma.gameRecord.findMany({
+            where: { userId: studentId },
+            orderBy: [{ playedAt: "desc" }, { id: "desc" }],
+            skip: (gamePage - 1) * GAMES_PAGE_SIZE,
+            take: GAMES_PAGE_SIZE,
+            select: { id: true, source: true, lichessGameId: true, opponentId: true, opponentName: true, playerColor: true, result: true, status: true, openingName: true, playedAt: true },
+        }),
+        prisma.gameRecord.count({ where: { userId: studentId } }),
         prisma.assignment.findMany({
             where: { clubId, OR: [{ studentId }, { studentId: null }] },
             include: { practice: { select: { name: true } }, coach: { select: { name: true } } },
@@ -402,7 +411,7 @@ export async function loadStudentProfile(studentId: string, clubId: string): Pro
             openingsViewed: openingRows.length,
             openingsCompleted: openingRows.filter(row => row.completed).length,
             playSessions: playRows.length,
-            gamesRecorded: gameRows.length,
+            gamesRecorded: gameCount,
             activeDays: allDays.size,
             firstActiveDay: sortedDays[0] ?? null,
         },
@@ -416,7 +425,7 @@ export async function loadStudentProfile(studentId: string, clubId: string): Pro
         recentPlay: playRows.slice(-RECENT_PLAY).reverse(),
         levelTests: playRows.filter(row => row.kind === "LEVEL_TEST").reverse().map(row => ({ levelId: row.key.replace(/^level:/, ""), score: row.score, passed: !!row.won, createdAt: row.createdAt })),
         levelPractice,
-        games: gameRows.map(({ id, lichessGameId, opponentName, playerColor, result, openingName, playedAt }) => ({ id, lichessGameId, opponentName, playerColor, result, openingName, playedAt })),
+        games: gameRows,
         homework,
         suggestions,
         timeline,

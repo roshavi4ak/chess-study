@@ -9,6 +9,7 @@ import { useTranslations } from "next-intl";
 import { formatPracticeHint } from "@/lib/practiceHints";
 import { getAllLeafNodes, hasSeenLine, pickNextLine, getAvailableChildren, chooseOpponentChild, type PracticeNode, type LineProgress, type LineAttemptRecord } from "@/lib/practiceLines";
 import LichessAnalysisLink from "@/components/LichessAnalysisLink";
+import PromotionPicker from "@/components/PromotionPicker";
 import { Link } from "@/i18n/navigation";
 import WhyQuestionCard from "@/components/WhyQuestionCard";
 import type { WhyQuestion } from "@/app/actions/practiceQuestions";
@@ -124,7 +125,7 @@ export default function PracticeSession({ practice, initialProgress, initialAtte
     });
 
     const handleMove = (move: { from: string; to: string; promotion?: string }, physical = false) => {
-        const { from, to, promotion = "q" } = move;
+        const { from, to, promotion } = move;
         setOptionSquares({});
         if ((board.enabled && !physical) || pendingReply || reviewing || isOpponentTurn(game.fen()) || feedback.type === "complete" || from === to) return false;
         const gameResult = new Chess(game.fen());
@@ -171,7 +172,13 @@ export default function PracticeSession({ practice, initialProgress, initialAtte
         }
     };
 
-    const { onSquareClick, onPieceClick, optionSquares, setOptionSquares, onPieceDrop } = useLegalMoves({ game: displayedGame, onMove: handleMove });
+    const canMoveOnScreen = !board.enabled && !pendingReply && !reviewing && !isOpponentTurn(game.fen()) && feedback.type !== "complete";
+    const { onSquareClick, optionSquares, setOptionSquares, onPieceDrop, promotionChoice, cancelPromotion } = useLegalMoves({
+        game: displayedGame,
+        onMove: handleMove,
+        choosePromotion: true,
+        disabled: !canMoveOnScreen,
+    });
 
     useEffect(() => {
         startNewLine();
@@ -203,6 +210,7 @@ export default function PracticeSession({ practice, initialProgress, initialAtte
         const dueLeaves = allLeafNodes.filter(node => dueRemaining.has(node.id));
         const candidate = repeatLine ?? (dueLeaves.length ? pickLine(dueLeaves, false) : pickLine(allLeafNodes, onlySeen));
         if (!candidate) return;
+        cancelPromotion();
         const firstTime = !hasSeenLine(progressMap.get(candidate.id));
         setPendingReply(null);
         setBoardEpoch(value => value + 1);
@@ -290,6 +298,7 @@ export default function PracticeSession({ practice, initialProgress, initialAtte
     }
 
     function navigateTo(index: number) {
+        cancelPromotion();
         setBoardEpoch(value => value + 1);
         setReviewIndex(index === nodePath.length - 1 ? null : index);
         setOptionSquares({});
@@ -342,7 +351,7 @@ export default function PracticeSession({ practice, initialProgress, initialAtte
                             }
                         }}
                     />
-                    <div className="aspect-square w-full max-w-[600px] mx-auto border-4 border-gray-800 rounded-lg overflow-hidden shadow-xl">
+                    <div className="relative aspect-square w-full max-w-[600px] mx-auto border-4 border-gray-800 rounded-lg overflow-hidden shadow-xl">
                         <Chessboard
                             key={`session-${displayedNode.fen}`}
                             options={{
@@ -352,11 +361,11 @@ export default function PracticeSession({ practice, initialProgress, initialAtte
                                 boardOrientation: practice.playerColor.toLowerCase() as "white" | "black",
                                 squareStyles: { ...displayedHighlights, ...optionSquares },
                                 arrows: hintArrows,
-                                onSquareClick: board.enabled || reviewing || feedback.type === "complete" ? undefined : onSquareClick,
-                                onPieceClick: board.enabled || reviewing || feedback.type === "complete" ? undefined : onPieceClick,
-                                allowDragging: !board.enabled && !reviewing && !isOpponentTurn(game.fen()) && feedback.type !== "complete",
+                                onSquareClick,
+                                allowDragging: canMoveOnScreen && !promotionChoice,
                             }}
                         />
+                        {promotionChoice && <PromotionPicker {...promotionChoice} />}
                     </div>
                     <div className="flex flex-wrap justify-center gap-2">
                         <button onClick={() => navigateTo(displayedIndex - 1)} disabled={displayedIndex === 0} className="px-4 py-2 rounded-lg bg-gray-200 dark:bg-gray-700 disabled:opacity-50 disabled:cursor-not-allowed">

@@ -2,6 +2,7 @@
 
 import { NextIntlClientProvider, type AbstractIntlMessages } from 'next-intl';
 import { SessionProvider } from "next-auth/react";
+import StudentActivityTracker from "./StudentActivityTracker";
 
 export default function Providers({
   children,
@@ -15,6 +16,7 @@ export default function Providers({
   return (
     <NextIntlClientProvider locale={locale} messages={messages}>
       <SessionProvider>
+        <StudentActivityTracker />
         {children}
       </SessionProvider>
     </NextIntlClientProvider>

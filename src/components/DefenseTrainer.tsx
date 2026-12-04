@@ -1,5 +1,6 @@
 "use client";
 
+import { recordStudentActivity } from "@/lib/recordStudentActivity";
 import { useEffect, useRef, useState } from "react";
 import { Chessboard } from "react-chessboard";
 import { useTranslations } from "next-intl";
@@ -31,13 +32,23 @@ export default function DefenseTrainer() {
         return () => { active = false; };
     }, [session?.user?.id]);
     const band = DEFENSE_LEVELS[level - 1];
-    function again() { setExclude((recent.current[level] ?? []).join(",")); setRound(value => value + 1); }
+    function again() {
+        recordStudentActivity({ action: "defense", subject: String(level) });
+        setExclude((recent.current[level] ?? []).join(","));
+        setRound(value => value + 1);
+    }
+    function selectLevel(next: number) {
+        recordStudentActivity({ action: "defense", subject: String(next) });
+        setLevel(next);
+        setExclude((recent.current[next] ?? []).join(","));
+        setRound(0);
+    }
     function complete(ids: string[], stars: number) {
         recent.current[level] = [...(recent.current[level] ?? []), ...ids].slice(-100);
         setBests(previous => ({ ...previous, [`defense:level:${level}`]: Math.max(previous[`defense:level:${level}`] ?? 0, stars) }));
     }
     return <div className="space-y-4"><p className="text-sm text-gray-500 dark:text-gray-400">{tTraining("unrated")}</p>
-        <div className="grid grid-cols-2 sm:grid-cols-5 gap-2" aria-label={tLevels("chooseLevel")}>{DEFENSE_LEVELS.map(item => <button key={item.level} type="button" aria-pressed={level === item.level} onClick={() => { setLevel(item.level); setExclude((recent.current[item.level] ?? []).join(",")); setRound(0); }} className={`rounded-xl p-3 font-bold border ${level === item.level ? "bg-indigo-600 text-white border-indigo-600" : "bg-white dark:bg-gray-800 border-gray-300 dark:border-gray-600"}`}>{tLevels("level", { level: item.level })}{bests[`defense:level:${item.level}`] > 0 && <span className="block text-sm" aria-label={tLevels("stars", { count: bests[`defense:level:${item.level}`] })}>{"★".repeat(bests[`defense:level:${item.level}`])}</span>}</button>)}</div>
+        <div className="grid grid-cols-2 sm:grid-cols-5 gap-2" aria-label={tLevels("chooseLevel")}>{DEFENSE_LEVELS.map(item => <button key={item.level} type="button" aria-pressed={level === item.level} onClick={() => selectLevel(item.level)} className={`rounded-xl p-3 font-bold border ${level === item.level ? "bg-indigo-600 text-white border-indigo-600" : "bg-white dark:bg-gray-800 border-gray-300 dark:border-gray-600"}`}>{tLevels("level", { level: item.level })}{bests[`defense:level:${item.level}`] > 0 && <span className="block text-sm" aria-label={tLevels("stars", { count: bests[`defense:level:${item.level}`] })}>{"★".repeat(bests[`defense:level:${item.level}`])}</span>}</button>)}</div>
         <p>{tLevels(level === 1 ? "beginner" : "rated", { min: band.min, max: band.max - 1 })} {level > 1 && tLevels("moves", { count: band.replies })}</p>
         {level === 1 ? <DefenseRound key={`1-${round}`} round={round} onAgain={again} onComplete={stars => complete([], stars)} /> : <DefensePuzzleRound key={`${level}-${round}`} level={level} exclude={exclude} onAgain={again} onComplete={complete} />}
     </div>;

@@ -3,6 +3,8 @@
  * Handles game creation, move streaming, and game state updates
  */
 
+import { lichessEndReason } from "./gameRecording";
+
 export type LichessLevel = 1 | 2 | 3 | 4 | 5 | 6 | 7 | 8;
 
 export interface LichessGameState {
@@ -12,6 +14,9 @@ export interface LichessGameState {
     lastMove?: string;
     status: 'created' | 'started' | 'finished';
     winner?: 'white' | 'black' | 'draw';
+    endReason?: string;
+    initialFen?: string;
+    opponentAiLevel?: number;
     playerColor?: 'white' | 'black'; // Which color the player is playing
     // Player info
     whiteName?: string;
@@ -28,6 +33,8 @@ interface LichessGameEvent {
     wtime?: number;
     btime?: number;
     id?: string;
+    initialFen?: string;
+    variant?: { key: string };
     white?: {
         id?: string;
         name?: string;
@@ -45,11 +52,11 @@ interface LichessGameEvent {
         wtime?: number;
         btime?: number;
         status: string;
-        winner?: string;
+        winner?: LichessGameState["winner"];
     };
     moves?: string;
     status?: string;
-    winner?: string;
+    winner?: LichessGameState["winner"];
     challenge?: {
         id: string;
         url: string;
@@ -416,6 +423,8 @@ export function streamLichessGame(
             }
 
             let buffer = '';
+            let initialFen: string | undefined;
+            let opponentAiLevel: number | undefined;
 
             while (true) {
                 const { done, value } = await reader.read();
@@ -452,6 +461,12 @@ export function streamLichessGame(
                                 }
                             }
 
+                            initialFen = data.initialFen === "startpos" ? undefined : data.initialFen;
+                            if (!data.variant || data.variant.key === "standard" || data.variant.key === "fromPosition") {
+                                opponentAiLevel = (playerColor === "white" ? data.black : data.white)?.aiLevel;
+                            }
+                            const endReason = lichessEndReason(data.state?.status);
+
                             // Extract player names
                             const whiteName = data.white?.name || (data.white?.aiLevel ? `Stockfish Level ${data.white.aiLevel}` : 'White');
                             const blackName = data.black?.name || (data.black?.aiLevel ? `Stockfish Level ${data.black.aiLevel}` : 'Black');
@@ -461,7 +476,11 @@ export function streamLichessGame(
                                 fen: '', // Will be calculated from moves
                                 moves: moves,
                                 lastMove: moves.split(' ').pop(),
-                                status: 'started',
+                                status: endReason ? 'finished' : 'started',
+                                endReason,
+                                winner: data.state?.winner,
+                                initialFen,
+                                opponentAiLevel,
                                 playerColor: playerColor,
                                 whiteName: whiteName,
                                 whiteRating: data.white?.rating,
@@ -473,19 +492,18 @@ export function streamLichessGame(
                         } else if (data.type === 'gameState') {
                             // Game state update
                             const moves = data.moves || data.state?.moves || '';
-                            const status = data.status || data.state?.status || 'started';
+                            const endReason = lichessEndReason(data.status ?? data.state?.status);
 
                             onGameState({
                                 gameId,
                                 fen: '', // Will be calculated from moves
                                 moves: moves,
                                 lastMove: moves.split(' ').pop(),
-                                status: status === 'mate' || status === 'resign' || status === 'draw'
-                                    ? 'finished'
-                                    : 'started',
-                                winner: data.winner || data.state?.winner
-                                    ? (data.winner || data.state?.winner) as 'white' | 'black' | 'draw'
-                                    : undefined,
+                                status: endReason ? 'finished' : 'started',
+                                endReason,
+                                winner: data.winner ?? data.state?.winner,
+                                initialFen,
+                                opponentAiLevel,
                                 // Clock times - available in gameState events
                                 wtime: data.wtime ?? data.state?.wtime,
                                 btime: data.btime ?? data.state?.btime,

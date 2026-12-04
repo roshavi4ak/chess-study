@@ -2,6 +2,7 @@ import { prisma } from "@/lib/db";
 import type { PlaySessionRecord, PracticeAttemptRecord, PracticeInfo, PuzzleAttemptRecord } from "@/lib/dailyMission";
 import type { AssignmentRecord } from "@/lib/assignments";
 import type { Assignment, Practice } from "@prisma/client";
+import { readQuizMix } from "./visualQuizLevels";
 
 // Enough puzzle history for the weak-theme window plus the current week.
 export const PUZZLE_HISTORY_DAYS = 38;
@@ -71,6 +72,7 @@ export function toAssignmentRecord(assignment: Assignment & { practice: Pick<Pra
         practiceId: assignment.practiceId,
         practiceName: assignment.practice?.name ?? null,
         tag: assignment.tag,
+        quizMix: readQuizMix(assignment.quizMix),
         target: assignment.target,
         note: assignment.note,
         dueOn: assignment.dueOn.toISOString().slice(0, 10),

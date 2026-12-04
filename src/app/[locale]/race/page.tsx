@@ -8,6 +8,7 @@ import { createRace, joinRace } from "@/app/actions/race";
 
 export default function RaceHomePage() {
     const t = useTranslations("Race");
+    const tContest = useTranslations("Contest");
     const router = useRouter();
     const { data: session } = useSession();
     const [code, setCode] = useState("");
@@ -45,6 +46,10 @@ export default function RaceHomePage() {
                 <h1 className="text-3xl font-bold text-gray-900 dark:text-white">🏁 {t("raceTitle")}</h1>
                 <Link href="/fun" className="text-blue-600 dark:text-blue-400 hover:underline">← {t("backToFun")}</Link>
             </div>
+            <nav aria-label={t("raceNavigation")} className="flex gap-2 border-b border-gray-200 dark:border-gray-700">
+                <span aria-current="page" className="px-4 py-2 border-b-2 border-blue-600 font-bold">{t("playTab")}</span>
+                <Link href="/race/leaderboard" className="px-4 py-2 text-blue-600 dark:text-blue-400 hover:underline">{t("leaderboardTab")}</Link>
+            </nav>
             <p className="text-gray-600 dark:text-gray-300">{t("intro")}</p>
 
             <form id="join" onSubmit={join} className="bg-white dark:bg-gray-800 rounded-lg shadow p-6 space-y-3">
@@ -61,9 +66,14 @@ export default function RaceHomePage() {
             </div>
 
             {session?.user?.role === "COACH" && (
-                <Link href="/race/new" className="block bg-indigo-50 dark:bg-indigo-900/30 rounded-lg p-4 font-medium text-indigo-700 dark:text-indigo-300 hover:underline">
-                    📽️ {t("hostRace")} →
-                </Link>
+                <>
+                    <Link href="/race/new" className="block bg-indigo-50 dark:bg-indigo-900/30 rounded-lg p-4 font-medium text-indigo-700 dark:text-indigo-300 hover:underline">
+                        📽️ {t("hostRace")} →
+                    </Link>
+                    <Link href="/race/contest" className="block bg-amber-50 dark:bg-amber-900/30 rounded-lg p-4 font-medium text-amber-800 dark:text-amber-200 hover:underline">
+                        🏆 {tContest("hostContest")} →
+                    </Link>
+                </>
             )}
             {error && <p className="text-red-600 dark:text-red-400">{error}</p>}
         </main>

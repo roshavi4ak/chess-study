@@ -5,6 +5,7 @@ import { useLocale, useTranslations } from "next-intl";
 import { ChevronDown, Search, SlidersHorizontal, X } from "lucide-react";
 import { Link, useRouter } from "@/i18n/navigation";
 import { dashboardHref, parseDashboardFilters, type DashboardFilters, type DashboardTeam } from "@/lib/coachDashboard";
+import { activityKinds, activityResults, allActivityResults } from "@/lib/studentActivity";
 
 const control = "h-10 w-full rounded-lg border border-gray-200 bg-white px-3 text-sm text-gray-900 outline-none focus:border-blue-500 focus:ring-2 focus:ring-blue-500/20 dark:border-gray-700 dark:bg-gray-900 dark:text-gray-100";
 
@@ -66,14 +67,15 @@ export default function CoachDashboardFilters({ filters, students, teams }: {
                         if (result instanceof HTMLSelectElement) result.value = "all";
                         event.currentTarget.form?.requestSubmit();
                     }} className={`${control} mt-1.5`}>
-                        <option value="all">{t("allActivities")}</option><option value="puzzle">{t("puzzles")}</option><option value="practice">{t("practices")}</option>
+                        <option value="all">{t("allActivities")}</option>
+                        {activityKinds.map(kind => <option key={kind} value={kind}>{t(`activityTypes.${kind}`)}</option>)}
                     </select>
                 </label>
                 <label className="text-xs font-medium text-gray-600 dark:text-gray-300">{t("status")}
                     <select name="result" value={filters.result} onChange={event => event.currentTarget.form?.requestSubmit()} className={`${control} mt-1.5`}>
                         <option value="all">{t("allResults")}</option>
-                        {filters.activity !== "practice" && <><option value="solved">{t("solved")}</option><option value="failed">{t("failed")}</option></>}
-                        {filters.activity !== "puzzle" && <><option value="PERFECT">{t("statusPERFECT")}</option><option value="COMPLETED">{t("statusCOMPLETED")}</option><option value="PARTIAL">{t("statusPARTIAL")}</option></>}
+                        {(filters.activity === "all" ? allActivityResults : activityResults[filters.activity]).map(status =>
+                            <option key={status} value={status}>{t(`activityResults.${status}`)}</option>)}
                     </select>
                 </label>
                 <label className="text-xs font-medium text-gray-600 dark:text-gray-300">{t("period")}

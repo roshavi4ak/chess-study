@@ -56,11 +56,15 @@ export function parseGameInput(input: string): ParseResult {
         return { ok: false, reason: "invalid" };
     }
 
-    const history = chess.history({ verbose: true });
     // chess.js fills missing roster tags with placeholders such as "?" and "????.??.??".
     const headers = Object.fromEntries(Object.entries(chess.getHeaders()).filter(([, value]) => value && !/^[?.\s]*$/.test(value)));
-    if (history.length === 0 && !headers.FEN) return { ok: false, reason: "invalid" };
+    const game = viewerGameFromChess(chess, headers);
+    if (game.moves.length === 0 && !headers.FEN) return { ok: false, reason: "invalid" };
+    return { ok: true, game };
+}
 
+export function viewerGameFromChess(chess: Chess, headers: Record<string, string>): ViewerGame {
+    const history = chess.history({ verbose: true });
     const comments = new Map(chess.getComments().map(({ fen, comment }) => [fen, cleanComment(comment)]));
     const startFen = history[0]?.before ?? chess.fen();
     const moves = history.map(move => ({
@@ -72,7 +76,7 @@ export function parseGameInput(input: string): ParseResult {
         fen: move.after,
         comment: comments.get(move.after),
     }));
-    return { ok: true, game: { startFen, moves, headers, startComment: comments.get(startFen) } };
+    return { startFen, moves, headers, startComment: comments.get(startFen) };
 }
 
 /** The position after `ply` half-moves (0 = the starting position). */

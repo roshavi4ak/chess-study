@@ -14,20 +14,20 @@ enum Role {
 }
 
 model User {
-  id            String    @id @default(cuid())
+  id            String           @id @default(cuid())
   name          String?
-  isNameSet     Boolean   @default(false)
-  email         String?   @unique
+  isNameSet     Boolean          @default(false)
+  email         String?          @unique
   emailVerified DateTime?
   image         String?
-  role          Role      @default(STUDENT)
+  role          Role             @default(STUDENT)
   // Preferred active club. Membership and access are determined by memberships, never this field.
   clubId        String?
-  club          Club?     @relation(fields: [clubId], references: [id], onDelete: SetNull)
+  club          Club?            @relation(fields: [clubId], references: [id], onDelete: SetNull)
   memberships   ClubMembership[]
   // Curriculum level a coach placed the child at (levels before it count as passed); null = start at the beginning.
   startLevel    String?
-  lichessId     String?   @unique
+  lichessId     String?          @unique
 
   // Ratings
   ratingPuzzle         Int?
@@ -55,16 +55,21 @@ model User {
   puzzleAttempts   PuzzleAttempt[]
   practiceAttempts PracticeAttempt[]
   tagStats         UserTagStats[]
+  activityEvents   StudentActivityEvent[]
 
   // Coach homework
   assignmentsCreated  Assignment[] @relation("AssignmentCoach")
   assignmentsReceived Assignment[] @relation("AssignmentStudent")
+  visualQuizRounds     VisualQuizRound[]
+  visualQuizExposures  VisualQuizExposure[]
 
   // Fun modes (streaks, races, bots, mini-games, level tests)
-  playSessions PlaySession[]
-  racesHosted  PuzzleRace[]
-  raceEntries  PuzzleRaceEntry[]
-  league       LeagueMembership?
+  playSessions    PlaySession[]
+  racesHosted     PuzzleRace[]
+  raceEntries     PuzzleRaceEntry[]
+  contestPuzzles  ContestPuzzleResult[]
+  contestMistakes ContestMistake[]
+  league          LeagueMembership?
 
   // Team challenges set by coaches
   teamMemberships     ChallengeTeamMember[]
@@ -76,22 +81,23 @@ model User {
 // A chess club (tenant). Coaches only see, set homework for and rank the children of their own club.
 // Clubs are created and coaches appointed by the site admin on /admin/clubs.
 model Club {
-  id          String           @id @default(cuid())
-  name        String
+  id              String              @id @default(cuid())
+  name            String
   // Children open /join/<code> to become members; a coach can replace the code to stop old links working.
-  joinCode    String           @unique
-  createdAt   DateTime         @default(now())
-  activeUsers User[]
-  memberships ClubMembership[]
-  races       PuzzleRace[]
-  teamScopes ClubTeamClub[]
+  joinCode        String              @unique
+  createdAt       DateTime            @default(now())
+  activeUsers     User[]
+  memberships     ClubMembership[]
+  races           PuzzleRace[]
+  teamScopes      ClubTeamClub[]
   challengeScopes TeamChallengeClub[]
-  goalScopes ClubGoalClub[]
-  assignments Assignment[]
-  teams       ClubTeam[]
-  challenges  TeamChallenge[]
-  goals       ClubGoal[]
-  tournaments ClubTournament[]
+  goalScopes      ClubGoalClub[]
+  assignments     Assignment[]
+  teams           ClubTeam[]
+  challenges      TeamChallenge[]
+  goals           ClubGoal[]
+  tournaments     ClubTournament[]
+  logicalChessUnlocks LogicalChessUnlock[]
 }
 
 // An account may belong to several clubs. Its coach/student role applies in each assigned club.
@@ -104,6 +110,14 @@ model ClubMembership {
 
   @@id([userId, clubId])
   @@index([clubId])
+}
+
+model LogicalChessUnlock {
+  clubId  String
+  gameId  String
+  club    Club   @relation(fields: [clubId], references: [id], onDelete: Cascade)
+
+  @@id([clubId, gameId])
 }
 
 model Account {
@@ -165,6 +179,7 @@ model PuzzleAttempt {
   puzzleId               String
   puzzle                 Puzzle   @relation(fields: [puzzleId], references: [id], onDelete: Cascade)
   success                Boolean
+  isReview               Boolean  @default(false)
   moveErrors             Json? // Exact wrong moves and positions; null for legacy attempts.
   points                 Int      @default(0)
   // Competition points are independent of the rating change in points.
@@ -320,16 +335,38 @@ model GameRecord {
   id            String      @id @default(cuid())
   userId        String
   user          User        @relation(fields: [userId], references: [id], onDelete: Cascade)
-  lichessGameId String // The Lichess game ID
-  opponentId    String? // Lichess ID of opponent (if known)
+  lichessGameId String?
+  opponentId    String? // Animal id, Lichess AI level, or legacy Lichess opponent id
   opponentName  String? // Name of opponent
   playerColor   PlayerColor
   result        String? // "win", "loss", "draw"
   openingName   String? // Opening name if detected
   playedAt      DateTime    @default(now())
+  source        String? // "animal" or "lichess-ai"; null for older records
+  startFen      String?
+  moves         String[]    @default([])
+  status        String?
+  revision      BigInt      @default(0)
 
   @@index([userId])
+  @@index([userId, playedAt, id])
   @@index([lichessGameId])
+}
+
+// Visits and learning actions without their own attempt or game record.
+model StudentActivityEvent {
+  userId    String
+  user      User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  id        String   @db.Uuid
+  kind      String
+  status    String
+  page      String?
+  subject   String
+  createdAt DateTime @default(now())
+
+  @@id([userId, id])
+  @@index([userId, kind, createdAt, id])
+  @@index([userId, createdAt, id])
 }
 
 enum AssignmentKind {
@@ -353,6 +390,7 @@ model Assignment {
   practiceId String?
   practice   Practice?      @relation(fields: [practiceId], references: [id], onDelete: Cascade)
   tag        String?
+  quizMix    Json?
   target     Int
   note       String?
   dueOn      DateTime       @db.Date // Last Sofia calendar day to finish it
@@ -386,6 +424,7 @@ enum PlayKind {
   TOURNAMENT
   SOLO_CHESS
   NOTATION
+  VISUAL_QUIZ
 }
 
 // One finished fun activity. Fun modes never touch the puzzle rating; personal bests, bot wins,
@@ -405,49 +444,125 @@ model PlaySession {
   @@index([kind, createdAt])
 }
 
+model VisualQuizRound {
+  id          String   @id @default(cuid())
+  userId      String
+  user        User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  context     String // homework:<assignment>, race:<contest>, or practice:<request id>
+  level       String? // A mixed-difficulty race has no single level.
+  questionIds String[]
+  createdAt   DateTime @default(now())
+
+  @@unique([userId, context])
+}
+
+model VisualQuizExposure {
+  userId       String
+  user         User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  questionId   String
+  timesGiven   Int      @default(1)
+  firstGivenAt DateTime @default(now())
+  lastGivenAt  DateTime @default(now())
+
+  @@id([userId, questionId])
+  @@index([userId, lastGivenAt])
+}
+
 enum RaceMode {
   RACE // Coach-hosted club race shown on a projector
   DUEL // Two children, started by either of them
+  CONTEST // Coach-hosted puzzle contest: a fixed set of puzzles, ranked by clean solves
+}
+
+// How a contest breaks a tie in clean solves.
+enum ContestTiebreak {
+  TIME // Earlier last clean solve wins
+  TRIES // Fewer tries in total wins
 }
 
 // A puzzle race or duel. Everyone gets the same puzzles in the same order; the race is unrated.
 // The phase (waiting / countdown / running / finished) follows from startsAt and endsAt.
 model PuzzleRace {
-  id          String            @id @default(cuid())
-  code        String // 4 digits, typed by children to join; reused after a race finishes
-  hostId      String
-  host        User              @relation(fields: [hostId], references: [id], onDelete: Cascade)
+  id              String                @id @default(cuid())
+  code            String // 4 digits, typed by children to join; reused after a race finishes
+  hostId          String
+  host            User                  @relation(fields: [hostId], references: [id], onDelete: Cascade)
   // Capture the hosting club so changing the host's active club never moves a race.
-  clubId      String?
-  club        Club?             @relation(fields: [clubId], references: [id], onDelete: SetNull)
-  mode        RaceMode
-  puzzleIds   String[]
-  durationSec Int
-  startsAt    DateTime?
-  endsAt      DateTime?
-  recorded    Boolean           @default(false) // Play sessions written for every racer
-  nextRaceId  String? // Rematch
-  createdAt   DateTime          @default(now())
-  entries     PuzzleRaceEntry[]
+  clubId          String?
+  club            Club?                 @relation(fields: [clubId], references: [id], onDelete: SetNull)
+  mode            RaceMode
+  puzzleIds       String[]
+  durationSec     Int
+  startsAt        DateTime?
+  endsAt          DateTime?
+  recorded        Boolean               @default(false) // Play sessions written for every racer
+  nextRaceId      String? // Rematch
+  // Contests only: tie-break rule and the coach's choices (minRating, maxRating, tags).
+  tiebreak        ContestTiebreak?
+  settings        Json?
+  createdAt       DateTime              @default(now())
+  entries         PuzzleRaceEntry[]
+  contestPuzzles  ContestPuzzleResult[]
+  contestMistakes ContestMistake[]
 
   @@index([code, createdAt])
+  @@index([hostId, mode, createdAt])
 }
 
 model PuzzleRaceEntry {
+  raceId      String
+  race        PuzzleRace @relation(fields: [raceId], references: [id], onDelete: Cascade)
+  userId      String
+  user        User       @relation(fields: [userId], references: [id], onDelete: Cascade)
+  nextIndex   Int        @default(0)
+  score       Int        @default(0)
+  solved      Int        @default(0)
+  combo       Int        @default(0)
+  bonuses     Int        @default(0)
+  skipped     Boolean    @default(false)
+  // Contests: score = clean solves, solved = all solves; tries and the last clean solve break ties.
+  tries       Int        @default(0)
+  lastCleanAt DateTime?
+  joinedAt    DateTime   @default(now())
+  updatedAt   DateTime   @updatedAt
+
+  @@id([raceId, userId])
+}
+
+// One child's result on one contest puzzle. tries = wrong moves + 1 once solved; clean = solved with no wrong move.
+model ContestPuzzleResult {
   raceId    String
   race      PuzzleRace @relation(fields: [raceId], references: [id], onDelete: Cascade)
   userId    String
   user      User       @relation(fields: [userId], references: [id], onDelete: Cascade)
-  nextIndex Int        @default(0)
-  score     Int        @default(0)
-  solved    Int        @default(0)
-  combo     Int        @default(0)
-  bonuses   Int        @default(0)
-  skipped   Boolean    @default(false)
-  joinedAt  DateTime   @default(now())
+  index     Int // Position of the puzzle in the contest
+  puzzleId  String
+  mistakes  Int        @default(0)
+  progress  String[]   @default([])
+  revision  Int        @default(0)
+  solvedAt  DateTime?
   updatedAt DateTime   @updatedAt
 
-  @@id([raceId, userId])
+  @@id([raceId, userId, index])
+}
+
+// Every wrong move made in a contest, kept for the coach to go through afterwards.
+model ContestMistake {
+  id        String     @id @default(cuid())
+  raceId    String
+  race      PuzzleRace @relation(fields: [raceId], references: [id], onDelete: Cascade)
+  userId    String
+  user      User       @relation(fields: [userId], references: [id], onDelete: Cascade)
+  index     Int
+  puzzleId  String
+  attempt   Int // Which try at this puzzle the wrong move ended (1 = the first)
+  ply       Int // Index of the expected move in the puzzle solution
+  fen       String // Position before the wrong move
+  played    String // UCI
+  expected  String // UCI
+  createdAt DateTime   @default(now())
+
+  @@index([raceId, index])
 }
 
 // An optional "why?" question a coach attaches to the last move of an opening line; asked after the line is played.
@@ -534,8 +649,9 @@ model ClubTeam {
 model ClubTeamClub {
   teamId String
   clubId String
-  team ClubTeam @relation(fields: [teamId], references: [id], onDelete: Cascade)
-  club Club @relation(fields: [clubId], references: [id], onDelete: Cascade)
+  team   ClubTeam @relation(fields: [teamId], references: [id], onDelete: Cascade)
+  club   Club     @relation(fields: [clubId], references: [id], onDelete: Cascade)
+
   @@id([teamId, clubId])
   @@index([clubId])
 }
@@ -574,9 +690,10 @@ model TeamChallenge {
 
 model TeamChallengeClub {
   challengeId String
-  clubId String
-  challenge TeamChallenge @relation(fields: [challengeId], references: [id], onDelete: Cascade)
-  club Club @relation(fields: [clubId], references: [id], onDelete: Cascade)
+  clubId      String
+  challenge   TeamChallenge @relation(fields: [challengeId], references: [id], onDelete: Cascade)
+  club        Club          @relation(fields: [clubId], references: [id], onDelete: Cascade)
+
   @@id([challengeId, clubId])
   @@index([clubId])
 }
@@ -610,19 +727,19 @@ model ChallengeTeamMember {
 
 // A target the whole club works towards together, e.g. 1,000 puzzles in November.
 model ClubGoal {
-  id         String   @id @default(cuid())
+  id         String         @id @default(cuid())
   clubId     String?
-  club       Club?    @relation(fields: [clubId], references: [id], onDelete: Cascade)
+  club       Club?          @relation(fields: [clubId], references: [id], onDelete: Cascade)
   title      String
   metric     String
   tag        String?
   practiceId String?
   target     Int
-  bonus      Int      @default(0) // progress the coach added by hand
-  startsOn   DateTime @db.Date
-  endsOn     DateTime @db.Date
+  bonus      Int            @default(0) // progress the coach added by hand
+  startsOn   DateTime       @db.Date
+  endsOn     DateTime       @db.Date
   createdBy  String
-  createdAt  DateTime @default(now())
+  createdAt  DateTime       @default(now())
   clubs      ClubGoalClub[]
 
   @@index([clubId, endsOn])
@@ -632,8 +749,9 @@ model ClubGoal {
 model ClubGoalClub {
   goalId String
   clubId String
-  goal ClubGoal @relation(fields: [goalId], references: [id], onDelete: Cascade)
-  club Club @relation(fields: [clubId], references: [id], onDelete: Cascade)
+  goal   ClubGoal @relation(fields: [goalId], references: [id], onDelete: Cascade)
+  club   Club     @relation(fields: [clubId], references: [id], onDelete: Cascade)
+
   @@id([goalId, clubId])
   @@index([clubId])
 }

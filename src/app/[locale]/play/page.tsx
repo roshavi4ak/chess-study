@@ -1,10 +1,10 @@
 "use client";
 
+import { recordStudentActivity } from "@/lib/recordStudentActivity";
 import { useState, useRef, useEffect, useCallback } from "react";
 import { Chess } from "chess.js";
 import { Chessboard } from "react-chessboard";
 import type { PieceDropHandlerArgs, PieceHandlerArgs, ChessboardOptions } from "react-chessboard";
-import { uciToMove } from "@/lib/stockfishWorker";
 import { getAvailableUsers, type AvailableUser } from "@/app/actions/users";
 import {
     createLichessAIChallenge,
@@ -28,6 +28,8 @@ import { ChessnutSession } from "@/components/ChessnutSession";
 import ActivityBoardPanel from "@/components/ActivityBoardPanel";
 import { useActivityChessnut } from "@/hooks/useActivityChessnut";
 import { copyGame } from "@/lib/chessTeaching";
+import { lichessGameResult, replayGameMoves } from "@/lib/gameRecording";
+import { useGameRecorder } from "@/hooks/useGameRecorder";
 
 type GameMode = 'lichess' | 'friend';
 
@@ -56,6 +58,7 @@ export default function PlayPage() {
 function PlayContent() {
     const t = useTranslations("Play");
     const commonT = useTranslations("Common");
+    const tGames = useTranslations("GameHistory");
     // Game state
     const [chessGame, setChessGame] = useState(() => new Chess());
     const chessGameRef = useRef(chessGame);
@@ -115,6 +118,9 @@ function PlayContent() {
     const submittingMove = useRef(false);
     const moveRequest = useRef(0);
     const [sendingMove, setSendingMove] = useState(false);
+    const { record, gameSaveFailed, retryGameSave } = useGameRecorder();
+    const lastRecordedState = useRef("");
+    const gameRevision = useRef(0);
 
     const handleLichessGameState = useCallback(function handleLichessGameState(gameState: LichessGameState) {
         console.log('Lichess game state update:', gameState);
@@ -143,11 +149,19 @@ function PlayContent() {
 
         if (gameState.moves !== undefined) {
             try {
-                const newGame = new Chess();
-                const movesArray = gameState.moves.trim().split(' ').filter(m => m);
-                for (const uciMove of movesArray) {
-                    const move = uciToMove(uciMove);
-                    newGame.move(move);
+                const movesArray = gameState.moves.trim().split(/\s+/).filter(Boolean);
+                const newGame = replayGameMoves(movesArray, gameState.initialFen);
+                if (gameState.opponentAiLevel !== undefined) {
+                    const { gameId, endReason, winner, initialFen } = gameState;
+                    const snapshotKey = JSON.stringify([gameId, gameState.moves, endReason, winner]);
+                    if (snapshotKey !== lastRecordedState.current) {
+                        lastRecordedState.current = snapshotKey;
+                        gameRevision.current = Math.max(Date.now(), gameRevision.current + 1);
+                        record({
+                            source: "lichess-ai", gameId, level: gameState.opponentAiLevel, color: playerColorRef.current,
+                            revision: gameRevision.current, moves: movesArray, initialFen, endReason, winner,
+                        });
+                    }
                 }
                 chessGameRef.current = newGame;
                 setChessGame(newGame);
@@ -155,7 +169,9 @@ function PlayContent() {
 
                 if (gameState.status === 'finished') {
                     setGameFinished(true);
-                    setStatus(`${t("gameFinished")} ${t("winner")}: ${gameState.winner || t("draw")}`);
+                    const result = lichessGameResult({ ...gameState, color: playerColorRef.current });
+                    const summary = result === "draw" ? t("draw") : gameState.winner && `${t("winner")}: ${t(gameState.winner)}`;
+                    setStatus(summary ? `${t("gameFinished")} ${summary}` : t("gameFinished"));
                     // Count played games, including losses/draws; instant aborts earn no card progress.
                     if (movesArray.length >= 2) setFinishedActivity({ id: gameState.gameId, moves: movesArray.length });
                 } else {
@@ -170,11 +186,12 @@ function PlayContent() {
                 setError('Failed to sync game state');
             }
         }
-    }, [t]);
+    }, [t, record]);
 
     const connectToLichessGame = useCallback(function connectToLichessGame(gameId: string) {
-        if (!lichessTokenRef.current) return;
+        if (!lichessTokenRef.current || lichessGameIdRef.current === gameId) return;
 
+        lichessCleanupRef.current?.();
         setStatus(t("connectingToLichess"));
         lichessGameIdRef.current = gameId;
         setLichessGameStarted(true);
@@ -325,6 +342,7 @@ function PlayContent() {
                 setStatus('');
                 return;
             }
+            lichessTokenRef.current = token;
             const gameId = await createLichessAIChallenge(token, lichessLevel);
             if (!gameId) {
                 setError(t("failedCreateGame"));
@@ -481,6 +499,7 @@ function PlayContent() {
     };
 
     function startNewGame(mode?: GameMode) {
+        if ((mode ?? gameMode) === "friend") recordStudentActivity({ action: "freeplay", subject: "" });
         moveRequest.current++; submittingMove.current = false; setSendingMove(false);
         setGameFinished(false); setFinishedActivity(null); setGameRound(value => value + 1); board.reset();
         if (mode === "friend") board.disconnect(true);
@@ -740,6 +759,11 @@ function PlayContent() {
                         <div className="text-sm font-medium text-red-600 dark:text-red-400 mb-2">
                             {error}
                         </div>
+                    )}
+                    {gameSaveFailed && (
+                        <p role="alert" className="text-sm text-red-700 dark:text-red-300">
+                            {tGames("saveFailed")} <button type="button" className="underline" onClick={retryGameSave}>{tGames("retry")}</button>
+                        </p>
                     )}
                 </div>
 

@@ -5,7 +5,8 @@ import { useLocale, useTranslations } from "next-intl";
 import { Link } from "@/i18n/navigation";
 import { CheckCircle2, GraduationCap, Puzzle, Repeat, Sparkles, Star } from "lucide-react";
 import { getDailyMission, type MissionView as Mission } from "@/app/actions/mission";
-import { HOMEWORK_ACTIVITIES, isHomeworkActivity } from "@/lib/assignments";
+import { homeworkActivityHref, isHomeworkActivity } from "@/lib/assignments";
+import { quizQuestionCount } from "@/lib/visualQuizLevels";
 import { findCurriculumLevel } from "@/lib/curriculum";
 
 function ProgressBar({ done, total }: { done: number; total: number }) {
@@ -85,7 +86,7 @@ export default function DailyMission() {
                                     : item.kind === "LEVEL"
                                         ? t("homeworkLevel", { level: levelName(item.tag) })
                                         : item.kind === "ACTIVITY"
-                                            ? tHomework("activityGoal", { count: item.target, activity: tHomework(`activity_${item.tag}`) })
+                                            ? item.quizMix ? tHomework("quizGoal", { count: quizQuestionCount(item.quizMix.sections) }) : tHomework("activityGoal", { count: item.target, activity: tHomework(`activity_${item.tag}`) })
                                         : t("homeworkPuzzles", { count: item.target, theme: item.tag ? themeName(item.tag) : "" })}
                                 done={item.done}
                                 total={item.target}
@@ -94,7 +95,9 @@ export default function DailyMission() {
                                 {item.note && <p className="text-sm italic text-gray-700 dark:text-gray-300">“{item.note}”</p>}
                                 {!item.complete && (
                                     <Link
-                                        href={item.kind === "PRACTICE" ? `/practices/${item.practiceId}` : item.kind === "LEVEL" ? "/levels" : item.kind === "ACTIVITY" && isHomeworkActivity(item.tag) ? HOMEWORK_ACTIVITIES[item.tag] : `/puzzles/play?tag=${encodeURIComponent(item.tag ?? "")}`}
+                                        href={item.kind === "PRACTICE" ? `/practices/${item.practiceId}` : item.kind === "LEVEL" ? "/levels" : item.kind === "ACTIVITY" && isHomeworkActivity(item.tag)
+                                            ? homeworkActivityHref(item.tag, item.id)
+                                            : `/puzzles/play?tag=${encodeURIComponent(item.tag ?? "")}`}
                                         className="inline-block px-3 py-1.5 rounded-lg bg-indigo-600 text-white text-sm font-medium hover:bg-indigo-700"
                                     >
                                         {t("start")}

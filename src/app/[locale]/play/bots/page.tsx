@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { useEffect, useEffectEvent, useRef, useState } from "react";
 import Image from "next/image";
 import { useTranslations } from "next-intl";
 import { Lock } from "lucide-react";
@@ -9,43 +9,54 @@ import { getBotWins, recordPlaySession } from "@/app/actions/play";
 import { BOTS, botKey, unlockedBots, type BotProfile } from "@/lib/bots";
 import { getAvatarPath } from "@/lib/avatars";
 import BotGame, { type BotGameResult } from "@/components/BotGame";
+import { useGameRecorder } from "@/hooks/useGameRecorder";
 
 export default function BotsPage() {
     const t = useTranslations("Bots");
     const tCoach = useTranslations("BotTeaching");
+    const tGames = useTranslations("GameHistory");
     const [wins, setWins] = useState<Record<string, number>>({});
     const [bot, setBot] = useState<BotProfile | null>(null);
     const [childColor, setChildColor] = useState<"w" | "b">("w");
-    const [round, setRound] = useState(0);
+    const [round, setRound] = useState<string | null>(null);
+    const revision = useRef(0);
     const [finished, setFinished] = useState<BotGameResult | null>(null);
     const [teaching, setTeaching] = useState(true);
+    const { record, gameSaveFailed, retryGameSave } = useGameRecorder();
+
+    function play(next: BotProfile) {
+        const gameId = crypto.randomUUID();
+        revision.current = 0;
+        setBot(next);
+        setFinished(null);
+        setRound(gameId);
+        record({ source: "animal", gameId, botId: next.id, color: childColor === "w" ? "white" : "black", revision: 0, moves: [], result: null });
+    }
+    const playRequestedBot = useEffectEvent(play);
 
     useEffect(() => {
+        let cancelled = false;
         getBotWins().then(loaded => {
+            if (cancelled) return;
             setWins(loaded);
             const requested = new URLSearchParams(window.location.search).get("bot");
             const chosen = BOTS.find(entry => entry.id === requested);
             const available = unlockedBots(new Set(Object.keys(loaded).filter(id => loaded[id] > 0)));
             // A collectible being locked must never bypass the opponent ladder.
-            if (chosen && available.has(chosen.id)) { setBot(chosen); setRound(1); }
+            if (chosen && available.has(chosen.id)) playRequestedBot(chosen);
         }).catch(() => undefined);
+        return () => { cancelled = true; };
     }, []);
 
     const beaten = new Set(Object.keys(wins).filter(id => wins[id] > 0));
     const open = unlockedBots(beaten);
-
-    function play(next: BotProfile) {
-        setBot(next);
-        setFinished(null);
-        setRound(round + 1);
-    }
 
     function onFinish(result: BotGameResult, moves: number, usedTeaching: boolean) {
         if (!bot) return;
         setFinished(result);
         // Games where nobody moved yet (an instant resign) are not saved.
         if (moves === 0) return;
-        recordPlaySession({ kind: "BOT_GAME", key: botKey(bot.id), score: result === "win" ? 1 : 0, won: result === "draw" ? undefined : result === "win", details: { color: childColor, moves, teaching: usedTeaching } })
+        recordPlaySession({ kind: "BOT_GAME", key: botKey(bot.id), score: result === "win" ? 1 : 0, won: result === "draw" ? undefined : result === "win", gameId: round ?? undefined, details: { color: childColor, moves, teaching: usedTeaching } })
             .then(() => getBotWins().then(setWins))
             .catch(error => console.error("Failed to save bot game:", error));
     }
@@ -64,9 +75,19 @@ export default function BotsPage() {
                 )}
             </div>
 
-            {bot ? (
+            {gameSaveFailed && (
+                <p role="alert" className="text-sm text-red-700 dark:text-red-300">
+                    {tGames("saveFailed")} <button type="button" className="underline" onClick={retryGameSave}>{tGames("retry")}</button>
+                </p>
+            )}
+
+            {bot && round ? (
                 <div className="space-y-4">
-                    <BotGame key={round} bot={bot} childColor={childColor} onFinish={onFinish} initialTeaching={teaching} />
+                    <BotGame key={round} bot={bot} childColor={childColor} onFinish={onFinish} initialTeaching={teaching}
+                        onSnapshot={(game, result) => record({
+                            source: "animal", gameId: round, botId: bot.id, color: childColor === "w" ? "white" : "black",
+                            revision: ++revision.current, moves: game.history({ verbose: true }).map(move => move.lan), result,
+                        })} />
                     {finished && (
                         <div className="flex flex-wrap gap-2">
                             <button type="button" onClick={() => play(bot)} className="px-4 py-2 rounded-lg bg-green-600 text-white font-bold hover:bg-green-700">{t("playAgain")}</button>

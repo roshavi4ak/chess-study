@@ -14,6 +14,7 @@ import LichessAnalysisLink from "./LichessAnalysisLink";
 import ProgressiveHint from "./ProgressiveHint";
 import TrainingLine from "./TrainingLine";
 import TrainingResult from "./TrainingResult";
+import PromotionPicker from "./PromotionPicker";
 
 export default function DefensePuzzleRound({ level, exclude, onAgain, onComplete }: { level: number; exclude: string; onAgain: () => void; onComplete: (ids: string[], stars: number) => void }) {
     const tLevels = useTranslations("DefenseLevels");
@@ -80,7 +81,8 @@ function DefensePuzzleExercise({ puzzle, onDone }: { puzzle: DefensePuzzle; onDo
         const move = moveUci(played);
         const reference = copyGame(game);
         const expectedMove = learningMove(reference, expected);
-        if (move === moveUci(expectedMove)) { stopCheck(); accept(next); return true; }
+        const alternateMate = cursor === puzzle.moves.length - 1 && reference.isCheckmate() && next.isCheckmate();
+        if (move === moveUci(expectedMove) || alternateMate) { stopCheck(); accept(next); return true; }
         request.current?.abort();
         setBusy(true); setError(false); setMistake(null);
         const controller = new AbortController(); request.current = controller;
@@ -96,14 +98,34 @@ function DefensePuzzleExercise({ puzzle, onDone }: { puzzle: DefensePuzzle; onDo
         } catch { if (!controller.signal.aborted) setError(true); return false; }
         finally { if (request.current === controller) { request.current = null; setBusy(false); } }
     }
-    const { onSquareClick, onPieceClick, onPieceDrop, optionSquares } = useLegalMoves({ game, onMove: ({ from, to, promotion }) => answer(from + to + (promotion ?? "")) });
+    const canMove = started && !done;
+    const { onSquareClick, onPieceDrop, optionSquares, promotionChoice } = useLegalMoves({
+        game,
+        onMove: ({ from, to, promotion }) => answer(from + to + (promotion ?? "")),
+        choosePromotion: true,
+        disabled: !canMove,
+    });
     const last = game.history({ verbose: true }).at(-1);
     const styles: Record<string, React.CSSProperties> = last ? { [last.from]: { backgroundColor: "rgba(250,204,21,.35)" }, [last.to]: { backgroundColor: "rgba(250,204,21,.55)" } } : {};
     if (hint >= 2 && expected) styles[expected.slice(0, 2)] = { backgroundColor: "rgba(250,204,21,.75)" };
     return <div className="space-y-4">
         <div className="rounded-xl bg-indigo-50 text-indigo-950 p-4 space-y-2"><h2 className="font-bold text-xl">{done ? tDefense("correct") : !started ? tDefense("watch") : tPuzzle(game.inCheck() ? "answerCheck" : "findDefense")}</h2><p>{done ? tPuzzle(alternative ? "alternative" : "solved") : tPuzzle(!started ? "watchHelp" : "playHelp")}</p><p className="text-sm font-semibold">{tPuzzle(puzzle.side === "w" ? "playWhite" : "playBlack")}</p></div>
         <div className="space-y-2"><h3 className="font-bold break-words">{puzzle.name} · {tPuzzle("rating", { rating: puzzle.rating })}</h3>{done && <div className="flex flex-wrap gap-2">{orderThemes(puzzle.tags).map(tag => <span key={tag} className="rounded bg-gray-100 text-gray-800 px-2 py-1 text-xs">{themeLabel(tag, tThemes)}</span>)}</div>}</div>
-        <div className="max-w-[560px] aspect-square mx-auto"><Chessboard options={{ id: "defense-puzzle-board", position: fen, boardOrientation: orientation, allowDragging: started && !done, onSquareClick: args => { if (started && !done) void onSquareClick(args); }, onPieceClick: args => { if (started && !done) onPieceClick(args); }, onPieceDrop: args => { if (started && !done) void onPieceDrop(args); return false; }, squareStyles: { ...optionSquares, ...styles }, arrows: hint >= 3 && expected ? [{ startSquare: expected.slice(0, 2), endSquare: expected.slice(2, 4), color: "#4f46e5" }] : [], allowDrawingArrows: false, animationDurationInMs: 300 }} /></div>
+        <div className="relative max-w-[560px] aspect-square mx-auto">
+            <Chessboard options={{
+                id: "defense-puzzle-board",
+                position: fen,
+                boardOrientation: orientation,
+                allowDragging: canMove && !promotionChoice,
+                onSquareClick,
+                onPieceDrop: args => { void onPieceDrop(args); return false; },
+                squareStyles: { ...optionSquares, ...styles },
+                arrows: hint >= 3 && expected ? [{ startSquare: expected.slice(0, 2), endSquare: expected.slice(2, 4), color: "#4f46e5" }] : [],
+                allowDrawingArrows: false,
+                animationDurationInMs: 300,
+            }} />
+            {promotionChoice && <PromotionPicker {...promotionChoice} />}
+        </div>
         {!started && <button type="button" onClick={() => { const next = copyGame(game); learningMove(next, puzzle.setup); setGame(next); setStarted(true); }} className="rounded-lg bg-indigo-600 text-white px-4 py-3 font-bold">{tDefense("showMove")}</button>}
         {busy && <div className="flex flex-wrap items-center gap-3"><p role="status">{tPuzzle("checking")}</p><button type="button" onClick={stopCheck} className="rounded-lg bg-gray-200 text-gray-900 hover:bg-gray-300 dark:bg-gray-700 dark:text-gray-100 dark:hover:bg-gray-600 px-4 py-2 font-medium">{tPuzzle("stopChecking")}</button></div>}
         {error && <p role="alert" className="text-amber-800 dark:text-amber-200">{tPuzzle("engineError")}</p>}

@@ -1,6 +1,7 @@
 "use client";
 
-import { useState, useEffect, useCallback } from "react";
+import { useState, useEffect, useCallback, useRef } from "react";
+import { recordStudentActivity } from "@/lib/recordStudentActivity";
 import { Chessboard } from "react-chessboard";
 import LichessAnalysisLink from "@/components/LichessAnalysisLink";
 
@@ -19,11 +20,13 @@ interface Step {
 }
 
 interface OpeningStepViewerProps {
+    openingId?: string;
     steps: Step[];
 }
 
-export default function OpeningStepViewer({ steps }: OpeningStepViewerProps) {
+export default function OpeningStepViewer({ openingId, steps }: OpeningStepViewerProps) {
     const [currentStepIndex, setCurrentStepIndex] = useState(0);
+    const completed = useRef(false);
 
     // Sort steps by order just in case
     const sortedSteps = [...steps].sort((a, b) => a.order - b.order);
@@ -42,6 +45,12 @@ export default function OpeningStepViewer({ steps }: OpeningStepViewerProps) {
     }, [currentStepIndex]);
 
     // Keyboard navigation
+    useEffect(() => {
+        if (!openingId || completed.current || currentStepIndex === 0 || currentStepIndex !== steps.length - 1) return;
+        completed.current = true;
+        recordStudentActivity({ action: "openingComplete", subject: openingId });
+    }, [currentStepIndex, openingId, steps.length]);
+
     useEffect(() => {
         function handleKeyDown(e: KeyboardEvent) {
             if (e.code === "Space" || e.key === "ArrowRight") {

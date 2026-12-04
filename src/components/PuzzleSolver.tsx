@@ -1,7 +1,7 @@
 "use client";
 
 import { useState, useEffect, useRef } from "react";
-import { Chess, Square } from "chess.js";
+import { Chess } from "chess.js";
 import { Chessboard } from "react-chessboard";
 import { useLegalMoves } from "@/hooks/useLegalMoves";
 import { CheckCircle, XCircle, RotateCcw, Lightbulb, ArrowRight } from "lucide-react";
@@ -10,6 +10,7 @@ import { useTranslations } from "next-intl";
 import LichessAnalysisLink from "@/components/LichessAnalysisLink";
 import ProgressiveHint from "@/components/ProgressiveHint";
 import MoveConsequence from "@/components/MoveConsequence";
+import PromotionPicker from "@/components/PromotionPicker";
 import { isPuzzleMoveCorrect, type MoveError } from "@/lib/attemptMoves";
 
 function playSolutionMove(game: Chess, move: string) {
@@ -65,12 +66,12 @@ function PuzzleSolverContent({ id, fen, solution, hints = [], name, onSolve, tag
     const router = useRouter();
     const orientation = new Chess(fen).turn() === "w" ? "black" : "white";
 
-    const { onSquareClick, onPieceClick, onPieceDrop, optionSquares, setOptionSquares } = useLegalMoves({
+    const canMove = status === "playing" && currentMoveIndex % 2 === 1;
+    const { onSquareClick, onPieceDrop, optionSquares, setOptionSquares, promotionChoice, cancelPromotion } = useLegalMoves({
         game,
-        onMove: ({ from, to, promotion }) => {
-            const result = handleMove(from, to, promotion);
-            return result;
-        }
+        onMove: ({ from, to, promotion }) => handleMove(from, to, promotion),
+        choosePromotion: true,
+        disabled: !canMove,
     });
 
     // Parse solution moves (handle both UCI and SAN, but we expect UCI from Lichess DB)
@@ -121,16 +122,6 @@ function PuzzleSolverContent({ id, fen, solution, hints = [], name, onSolve, tag
         try {
             // Create a temp game to validate the move
             const tempGame = new Chess(game.fen());
-
-            // Check for promotion if not supplied
-            if (!promotion) {
-                const piece = game.get(sourceSquare as Square);
-                const isPromotion =
-                    piece?.type === 'p' &&
-                    ((piece.color === 'w' && targetSquare[1] === '8') ||
-                        (piece.color === 'b' && targetSquare[1] === '1'));
-                if (isPromotion) promotion = 'q';
-            }
 
             // Attempt the move
             const move = tempGame.move({
@@ -220,6 +211,7 @@ function PuzzleSolverContent({ id, fen, solution, hints = [], name, onSolve, tag
     }
 
     function resetPuzzle() {
+        cancelPromotion();
         if (moveTimer.current) clearTimeout(moveTimer.current);
         if (feedbackTimer.current) clearTimeout(feedbackTimer.current);
         inputLocked.current = true;
@@ -358,14 +350,14 @@ function PuzzleSolverContent({ id, fen, solution, hints = [], name, onSolve, tag
                         position: game.fen(),
                         onPieceDrop: (args) => { void onPieceDrop(args); return false; },
                         onSquareClick: onSquareClick,
-                        onPieceClick: onPieceClick,
                         boardOrientation: orientation,
                         arrows: hintArrows,
-                        allowDragging: status === "playing" && currentMoveIndex % 2 === 1,
+                        allowDragging: canMove && !promotionChoice,
                         animationDurationInMs: 200,
                         squareStyles: { ...squareStyles, ...optionSquares },
                     }}
                 />
+                {promotionChoice && <PromotionPicker {...promotionChoice} />}
 
                 {/* Overlay for Wrong Move */}
                 {status === "wrong" && (

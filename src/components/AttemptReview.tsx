@@ -15,6 +15,7 @@ export interface ReviewAttempt {
     errors: MoveError[] | null;
     usedHints?: boolean;
     answer?: { played: string; expected: string };
+    statusLabel?: string; // Replaces the solved / not solved line (e.g. contests, where a solve after a mistake still counts as solved)
 }
 
 export default function AttemptReview({ fen, moves = [], attempts, title, orientation, focusId }: {
@@ -65,7 +66,7 @@ export default function AttemptReview({ fen, moves = [], attempts, title, orient
                 {attempts.length === 0 && <p className="text-sm text-gray-500">{t("noMistakes")}</p>}
                 {attempts.map(attempt => <article key={attempt.id} className={`rounded-xl border p-3 space-y-2 ${attempt.id === focusId ? "border-blue-500" : "border-gray-200 dark:border-gray-700"}`}>
                     <div className="flex flex-wrap justify-between gap-2"><span className="font-bold">{attempt.student}</span><time className="text-xs text-gray-500" dateTime={attempt.at}>{date.format(new Date(attempt.at))}</time></div>
-                    <p className="text-sm">{t(attempt.success ? "solved" : "unsolved")}{attempt.usedHints ? ` · ${t("assisted")}` : ""}</p>
+                    <p className="text-sm">{attempt.statusLabel ?? t(attempt.success ? "solved" : "unsolved")}{attempt.usedHints ? ` · ${t("assisted")}` : ""}</p>
                     {attempt.answer && <div className="text-sm space-y-1"><p className={attempt.success ? "text-green-700 dark:text-green-400" : "text-red-700 dark:text-red-400"}>{t("played", { move: attempt.answer.played })}</p><p>{t("expected", { moves: attempt.answer.expected })}</p></div>}
                     {attempt.errors === null ? <p className="text-sm text-gray-500">{t("legacy")}</p> : !attempt.errors.length ? !attempt.answer && <p className="text-sm text-gray-500">{t("noWrongMoves")}</p> : <ol className="flex flex-wrap gap-2">
                         {attempt.errors.map((mistake, index) => <li key={index}><button type="button" className={`${button} text-red-700 dark:text-red-400`} aria-pressed={selection?.id === attempt.id && selection.index === index}

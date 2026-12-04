@@ -4,7 +4,7 @@ const fs = require('node:fs');
 const path = require('node:path');
 const { pathToFileURL } = require('node:url');
 const Module = require('node:module');
-const { test, beforeEach, afterEach } = require('node:test');
+const { test, before, beforeEach, afterEach } = require('node:test');
 const ts = require('typescript');
 const { JSDOM } = require('jsdom');
 
@@ -69,10 +69,14 @@ const common = {
 function TestChessboard({ options }) {
     return React.createElement('div', { 'data-testid': 'board', 'data-position': options.position,
         'data-arrows': JSON.stringify(options.arrows), 'data-orientation': options.boardOrientation },
-        ['e7e5', 'd7d5', 'g1f3', 'e2e4', 'b8c6', 'e8g8', 'a7a8'].map(move => React.createElement('button', {
+        ['e7e5', 'd7d5', 'g1f3', 'e2e4', 'b8c6', 'e8g8', 'a7a8', 'b2a1'].map(move => React.createElement('button', {
             key: move,
             onClick: () => options.onPieceDrop({ sourceSquare: move.slice(0, 2), targetSquare: move.slice(2) }),
-        }, move)));
+        }, move)),
+        ['b2', 'a1'].map(square => React.createElement('button', {
+            key: square,
+            onClick: () => options.onSquareClick({ square }),
+        }, square)));
 }
 const puzzleLearning = loadSource('../src/lib/puzzleLearning.ts');
 const analysisLink = loadSource('../src/components/LichessAnalysisLink.tsx', {
@@ -84,6 +88,13 @@ const learningComponents = {
         '@/lib/puzzleLearning': puzzleLearning, './LichessAnalysisLink': analysisLink, 'react-chessboard': { Chessboard: TestChessboard },
     }).default,
 };
+const legalMoves = loadSource('../src/hooks/useLegalMoves.ts');
+const promotionBoard = {};
+before(async () => { promotionBoard.defaultPieces = (await import('react-chessboard')).defaultPieces; });
+const PromotionPicker = loadSource('../src/components/PromotionPicker.tsx', {
+    '@/hooks/useLegalMoves': legalMoves,
+    'react-chessboard': promotionBoard,
+}).default;
 const PuzzleSolver = loadSource('../src/components/PuzzleSolver.tsx', {
     '@/lib/attemptMoves': loadSource('../src/lib/attemptMoves.ts', { './puzzleLearning': puzzleLearning }),
     ...common,
@@ -92,7 +103,8 @@ const PuzzleSolver = loadSource('../src/components/PuzzleSolver.tsx', {
         '@/lib/lichessAnalysis': loadSource('../src/lib/lichessAnalysis.ts'),
     }).default,
     'react-chessboard': { Chessboard: TestChessboard },
-    '@/hooks/useLegalMoves': loadSource('../src/hooks/useLegalMoves.ts'),
+    '@/hooks/useLegalMoves': legalMoves,
+    '@/components/PromotionPicker': PromotionPicker,
 }).default;
 const PuzzleSession = loadSource('../src/components/PuzzleSession.tsx', { ...common, './PuzzleSolver': PuzzleSolver }).default;
 let session;
@@ -140,6 +152,38 @@ async function play(move) {
     await act(async () => fireEvent.click(within(screen.getByTestId('board')).getByRole('button', { name: move })));
 }
 
+test('dropping a pawn waits for the promotion choice before grading the puzzle', async () => {
+    const fen = '7k/P7/8/8/8/8/8/7K b - - 0 1';
+    render(localized(React.createElement(PuzzleSession, { ...puzzleProps, fen, solution: 'h8g8 a7a8n' }), 'en'));
+    const setup = new Chess(fen); setup.move('Kg8');
+    await waitFor(() => assert.equal(screen.getByTestId('board').dataset.position, setup.fen()));
+    await play('a7a8');
+    assert.equal(requests.length, 0, 'No move should be graded before choosing a piece');
+    assert.equal(screen.getByTestId('board').dataset.position, setup.fen());
+    for (const piece of ['Queen', 'Rook', 'Bishop', 'Knight']) assert(screen.getByRole('button', { name: piece }));
+    fireEvent.click(screen.getByRole('button', { name: 'Cancel' }));
+    assert.equal(screen.queryByRole('button', { name: 'Knight' }), null);
+    assert.equal(requests.length, 0);
+    await play('a7a8');
+    await act(async () => fireEvent.click(screen.getByRole('button', { name: 'Knight' })));
+    assert.equal(new Chess(screen.getByTestId('board').dataset.position).get('a8').type, 'n');
+    assert.equal(readHistory()[0].result, 'success');
+    assert.equal(requests.length, 1);
+    assert.equal(JSON.parse(requests[0].init.body).success, true);
+});
+
+test('tapping to capture with a black pawn grades the exact promotion piece', async () => {
+    const fen = '7k/8/8/8/8/8/1p5K/1R6 w - - 0 1';
+    render(localized(React.createElement(PuzzleSession, { ...puzzleProps, fen, solution: 'b1a1 b2a1b' }), 'bg'));
+    await readyToSolve();
+    await play('b2');
+    await play('a1');
+    assert.equal(requests.length, 0);
+    await act(async () => fireEvent.click(screen.getByRole('button', { name: 'Офицер' })));
+    assert.deepEqual(new Chess(screen.getByTestId('board').dataset.position).get('a1'), { type: 'b', color: 'b' });
+    assert.equal(readHistory()[0].result, 'success');
+});
+
 for (const locale of ['en', 'bg']) {
     for (const selectedTag of [undefined, tag]) {
         test(`${locale}: 1000 history links disable prefetch and keep the locale${selectedTag ? ' and encoded tag' : ''}`, () => {
@@ -165,14 +209,16 @@ for (const locale of ['en', 'bg']) {
     }
 
     test(`${locale}: paginated coach activity links disable prefetch and keep the locale`, async () => {
-        const dashboard = loadSource('../src/lib/coachDashboard.ts');
+        const studentActivity = loadSource('../src/lib/studentActivity.ts');
+        const dashboard = loadSource('../src/lib/coachDashboard.ts', { './studentActivity': studentActivity });
         const students = Array.from({ length: 100 }, (_, i) => ({
             id: `student-${i}`, name: 'Student', summary: { flags: [], backlog: 0, activeDaysThisWeek: 0 }, homework: [],
         }));
         const rows = students.slice(0, dashboard.DASHBOARD_PAGE_SIZE).map((student, i) => ({
             id: `attempt-${i}`, userId: student.id, studentName: student.name, kind: 'puzzle',
-            activityId: `puzzle-${i}`, activityName: `Puzzle ${i}`, rating: 1500,
+            subject: `puzzle-${i}`, activityName: `Puzzle ${i}`, rating: 1500, score: null,
             status: i % 2 === 0 ? 'solved' : 'failed', createdAt: new Date('2026-10-16T09:00:00Z'),
+            source: 'puzzle', page: '/puzzles', reviewId: `attempt-${i}`,
         }));
         const CoachDashboard = loadSource('../src/app/[locale]/coach/dashboard/page.tsx', {
             ...common,
@@ -186,6 +232,7 @@ for (const locale of ['en', 'bg']) {
             '@/lib/db': { prisma: { user: { findMany: async () => [] } } },
             '@/app/actions/assignments': { getCoachOverview: async () => ({ students }) },
             '@/lib/coachDashboard': dashboard,
+            '@/lib/studentActivity': studentActivity,
             '@/lib/coachDashboardData': {
                 loadDashboardTeams: async () => [],
                 loadDashboardActivity: async filters => {
@@ -213,9 +260,9 @@ for (const locale of ['en', 'bg']) {
         assert.equal(activityProps.length, links.length);
         assert(activityProps.every(props => props.prefetch === false));
         assert(links.every(link => link.dataset.prefetch === 'false'));
-        const puzzleLinks = links.filter(link => link.getAttribute('href').includes('/puzzles/'));
-        const profileLinks = links.filter(link => link.getAttribute('href').includes('/coach/students/'));
-        puzzleLinks.forEach((link, i) => assert.equal(link.getAttribute('href'), `/${locale}/puzzles/puzzle-${i % rows.length}`));
+        const puzzleLinks = links.filter(link => link.getAttribute('href').includes('/activity/puzzle/'));
+        const profileLinks = links.filter(link => !link.getAttribute('href').includes('/activity/'));
+        puzzleLinks.forEach((link, i) => assert.equal(link.getAttribute('href'), `/${locale}/coach/students/student-${i % rows.length}/activity/puzzle/attempt-${i % rows.length}`));
         profileLinks.forEach((link, i) => assert.equal(link.getAttribute('href'), `/${locale}/coach/students/student-${i % rows.length}`));
         assert.equal(puzzleLinks.length, rows.length * 2);
         assert.equal(profileLinks.length, rows.length * 2);
@@ -597,6 +644,8 @@ const LevelExerciseBoard = loadSource('../src/components/LevelExerciseBoard.tsx'
     '@/lib/levelExercises':loadSource('../src/lib/levelExercises.ts',{'./curriculum':loadSource('../src/lib/curriculum.ts')}),
     '@/lib/puzzleLearning':puzzleLearning,
     '@/hooks/useLearningAttempt':loadSource('../src/hooks/useLearningAttempt.ts'),
+    '@/hooks/useLegalMoves':legalMoves,
+    './PromotionPicker':PromotionPicker,
     './ProgressiveHint':learningComponents['@/components/ProgressiveHint'],
     './MoveConsequence':learningComponents['@/components/MoveConsequence'],
     'react-chessboard':{Chessboard:LessonBoard},

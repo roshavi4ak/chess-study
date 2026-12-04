@@ -1,43 +1,54 @@
 "use client";
 
-import { useState, useRef, useMemo } from "react";
+import { useState, useRef, useMemo, useEffect } from "react";
+import { recordStudentActivity } from "@/lib/recordStudentActivity";
 import { Chess } from "chess.js";
 import { Chessboard, type ChessboardOptions } from "react-chessboard";
 import { useLegalMoves } from "@/hooks/useLegalMoves";
 import LichessAnalysisLink from "@/components/LichessAnalysisLink";
+import PromotionPicker from "@/components/PromotionPicker";
 
 interface OpeningViewerProps {
+    openingId?: string;
     pgn: string;
 }
 
-export default function OpeningViewer({ pgn }: OpeningViewerProps) {
-    return <OpeningViewerContent key={pgn} pgn={pgn} />;
+export default function OpeningViewer({ openingId, pgn }: OpeningViewerProps) {
+    return <OpeningViewerContent key={pgn} openingId={openingId} pgn={pgn} />;
 }
 
-function OpeningViewerContent({ pgn }: OpeningViewerProps) {
+function OpeningViewerContent({ openingId, pgn }: OpeningViewerProps) {
     // Opening line state
-    const [{ history, loadError }] = useState(() => {
+    const [{ history, startFen, endsInMate, loadError }] = useState(() => {
+        const game = new Chess();
+        const standardStart = game.fen();
         try {
-            const game = new Chess();
             game.loadPgn(pgn);
-            return { history: game.history({ verbose: true }).map(move => move.after), loadError: false };
+            const moves = game.history({ verbose: true });
+            return { history: moves.map(move => move.after), startFen: moves[0]?.before ?? game.fen(), endsInMate: game.isCheckmate(), loadError: false };
         } catch (error) {
             console.error("Error loading PGN:", error);
-            return { history: [] as string[], loadError: true };
+            return { history: [] as string[], startFen: standardStart, endsInMate: false, loadError: true };
         }
     });
     const [moveIndex, setMoveIndex] = useState(-1); // -1 = start position
-    const [currentFen, setCurrentFen] = useState("start");
+    const [currentFen, setCurrentFen] = useState(startFen);
+    const [playedFinalFen, setPlayedFinalFen] = useState<string | null>(null);
     const [message, setMessage] = useState(loadError ? "Error loading opening" : "Follow the opening line");
-    const chessGameRef = useRef(new Chess());
+    const completed = useRef(false);
+    useEffect(() => {
+        if (!openingId || completed.current || moveIndex < 0 || moveIndex !== history.length - 1) return;
+        completed.current = true;
+        recordStudentActivity({ action: "openingComplete", subject: openingId });
+    }, [history.length, moveIndex, openingId]);
 
     const handleMove = (move: { from: string; to: string; promotion?: string }) => {
-        const { from, to, promotion = 'q' } = move;
+        const { from, to, promotion } = move;
         setOptionSquares({});
         if (from === to) return false;
 
         // Create a temporary game from current position
-        const tempGame = new Chess(currentFen === "start" ? undefined : currentFen);
+        const tempGame = new Chess(currentFen);
 
         try {
             // Try to make the move
@@ -51,37 +62,33 @@ function OpeningViewerContent({ pgn }: OpeningViewerProps) {
 
             const newFen = tempGame.fen();
 
-            // Check if we're still within the opening line
-            if (moveIndex + 1 < history.length) {
-                // Check if this move matches the next move in the opening
-                if (history[moveIndex + 1] === newFen) {
-                    // Correct move! Advance the position
-                    const nextIndex = moveIndex + 1;
+            const nextIndex = moveIndex + 1;
+            if (nextIndex < history.length) {
+                const isFinalMove = nextIndex === history.length - 1;
+                const alternateMate = isFinalMove && endsInMate && tempGame.isCheckmate();
+                if (history[nextIndex] === newFen || alternateMate) {
                     setMoveIndex(nextIndex);
                     setCurrentFen(newFen);
 
-                    if (nextIndex === history.length - 1) {
+                    if (isFinalMove) {
+                        setPlayedFinalFen(newFen);
                         setMessage("✓ Opening complete!");
                     } else {
                         setMessage(`✓ Correct! Move ${Math.floor(nextIndex / 2) + 1}`);
                     }
                     return true;
                 } else {
-                    // Wrong move - reject it
-                    setMessage("❌ Incorrect move. Try again!");
+                    const wrongMessage = "❌ Incorrect move. Try again!";
+                    const prompt = moveIndex === -1 ? "Follow the opening line" : `Move ${Math.floor(moveIndex / 2) + 1}`;
+                    setMessage(wrongMessage);
                     setTimeout(() => {
-                        if (moveIndex === -1) {
-                            setMessage("Follow the opening line");
-                        } else {
-                            setMessage(`Move ${Math.floor(moveIndex / 2) + 1}`);
-                        }
+                        setMessage(current => current === wrongMessage ? prompt : current);
                     }, 2000);
                     return false;
                 }
             } else {
                 // Past the opening line - allow free exploration
                 setCurrentFen(newFen);
-                chessGameRef.current = tempGame;
                 setMessage("Exploring beyond the opening");
                 return true;
             }
@@ -90,9 +97,10 @@ function OpeningViewerContent({ pgn }: OpeningViewerProps) {
         }
     };
 
-    const { onSquareClick, onPieceClick, optionSquares, setOptionSquares, onPieceDrop } = useLegalMoves({
-        game: useMemo(() => new Chess(currentFen === "start" ? undefined : currentFen), [currentFen]),
-        onMove: handleMove
+    const { onSquareClick, optionSquares, setOptionSquares, onPieceDrop, promotionChoice, cancelPromotion } = useLegalMoves({
+        game: useMemo(() => new Chess(currentFen), [currentFen]),
+        onMove: handleMove,
+        choosePromotion: true,
     });
 
     // Navigation handlers
@@ -100,7 +108,7 @@ function OpeningViewerContent({ pgn }: OpeningViewerProps) {
         if (moveIndex < history.length - 1) {
             const nextIndex = moveIndex + 1;
             setMoveIndex(nextIndex);
-            setCurrentFen(history[nextIndex]);
+            setCurrentFen(nextIndex === history.length - 1 && playedFinalFen ? playedFinalFen : history[nextIndex]);
             setMessage(`Move ${Math.floor(nextIndex / 2) + 1}`);
         }
     }
@@ -109,14 +117,16 @@ function OpeningViewerContent({ pgn }: OpeningViewerProps) {
         if (moveIndex > -1) {
             const prevIndex = moveIndex - 1;
             setMoveIndex(prevIndex);
-            setCurrentFen(prevIndex === -1 ? "start" : history[prevIndex]);
+            setCurrentFen(prevIndex === -1 ? startFen : history[prevIndex]);
             setMessage(prevIndex === -1 ? "Starting position" : `Move ${Math.floor(prevIndex / 2) + 1}`);
         }
     }
 
     function handleReset() {
+        cancelPromotion();
         setMoveIndex(-1);
-        setCurrentFen("start");
+        setCurrentFen(startFen);
+        setPlayedFinalFen(null);
         setMessage("Follow the opening line");
     }
 
@@ -125,14 +135,15 @@ function OpeningViewerContent({ pgn }: OpeningViewerProps) {
         onPieceDrop: (args) => { void onPieceDrop(args); return false; },
         id: 'opening-viewer',
         onSquareClick,
-        onPieceClick,
+        allowDragging: !promotionChoice,
         squareStyles: optionSquares
     };
 
     return (
         <div className="flex flex-col items-center space-y-6">
-            <div className="w-full max-w-[600px] aspect-square">
+            <div className="relative w-full max-w-[600px] aspect-square">
                 <Chessboard options={chessboardOptions} />
+                {promotionChoice && <PromotionPicker {...promotionChoice} />}
             </div>
 
             <div className="flex flex-wrap justify-center gap-4">
@@ -159,7 +170,7 @@ function OpeningViewerContent({ pgn }: OpeningViewerProps) {
                 >
                     Next ▶
                 </button>
-                <LichessAnalysisLink fen={currentFen === "start" ? new Chess().fen() : currentFen} />
+                <LichessAnalysisLink fen={currentFen} />
             </div>
 
             <div className="text-center">

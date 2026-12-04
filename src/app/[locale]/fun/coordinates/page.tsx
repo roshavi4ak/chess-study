@@ -1,5 +1,6 @@
 "use client";
 
+import { recordStudentActivity } from "@/lib/recordStudentActivity";
 import { useEffect, useRef, useState } from "react";
 import { useTranslations } from "next-intl";
 import { Chessboard } from "react-chessboard";
@@ -45,6 +46,7 @@ export default function CoordinatesPage() {
     }, [running, secondsLeft, side]);
 
     function start() {
+        recordStudentActivity({ action: "coordinates", subject: side });
         scoreRef.current = 0;
         setScore(0);
         setFinalScore(null);

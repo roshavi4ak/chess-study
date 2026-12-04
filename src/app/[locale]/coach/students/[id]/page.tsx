@@ -8,12 +8,14 @@ import { getAssignmentOptions } from "@/app/actions/assignments";
 import { CURRICULUM, KING_LEVEL, TEST_PASS, TEST_PUZZLES, findCurriculumLevel } from "@/lib/curriculum";
 import { WEEKLY_GOAL_DAYS } from "@/lib/dailyMission";
 import { addDays } from "@/lib/reviewSchedule";
-import { loadStudentProfile, type StudentProfile, type TimelineEvent } from "@/lib/studentProfile";
+import { GAMES_PAGE_SIZE, loadStudentProfile, type StudentProfile, type TimelineEvent } from "@/lib/studentProfile";
+import { getGameHistoryLabels } from "@/lib/gameHistory";
 import StartLevelSelect from "@/components/StartLevelSelect";
 import StudentHomeworkPanel from "@/components/StudentHomeworkPanel";
 import DeleteAssignmentButton from "@/components/DeleteAssignmentButton";
 import PuzzleDifficultySettings from "@/components/PuzzleDifficultySettings";
 import { activityReviewHref } from "@/lib/attemptReview";
+import { quizQuestionCount } from "@/lib/visualQuizLevels";
 
 const card = "bg-white dark:bg-gray-800 shadow rounded-2xl border border-gray-100 dark:border-gray-700";
 const th = "px-3 py-2 text-left text-xs font-semibold uppercase tracking-wider text-gray-500 dark:text-gray-400";
@@ -76,13 +78,18 @@ function ActivityGrid({ activity, label }: { activity: StudentProfile["activity"
     );
 }
 
-export default async function StudentProfilePage({ params }: { params: Promise<{ id: string }> }) {
+export default async function StudentProfilePage({ params, searchParams }: {
+    params: Promise<{ id: string }>;
+    searchParams: Promise<{ gamePage?: string | string[] }>;
+}) {
     const { id } = await params;
     const coach = await getCoachContext();
     if (!coach) redirect("/dashboard");
 
-    const [profile, options, t, tLevels, tCategories, tHomework, tLeagues, tCoach, locale] = await Promise.all([
-        loadStudentProfile(id, coach.clubId),
+    const { gamePage: pageParam } = await searchParams;
+    const gamePage = typeof pageParam === "string" && /^[1-9]\d{0,6}$/.test(pageParam) ? Number(pageParam) : 1;
+    const [profile, options, t, tLevels, tCategories, tHomework, tLeagues, tCoach, locale, tGames, gameLabels] = await Promise.all([
+        loadStudentProfile(id, coach.clubId, gamePage),
         getAssignmentOptions(),
         getTranslations("StudentProfile"),
         getTranslations("Levels"),
@@ -91,6 +98,8 @@ export default async function StudentProfilePage({ params }: { params: Promise<{
         getTranslations("Leagues"),
         getTranslations("CoachDashboard"),
         getLocale(),
+        getTranslations("GameHistory"),
+        getGameHistoryLabels(),
     ]);
     if (!profile) notFound();
 
@@ -115,14 +124,18 @@ export default async function StudentProfilePage({ params }: { params: Promise<{
         : item.kind === "LEVEL"
             ? tHomework("levelGoal", { level: item.tag ? levelName(item.tag) : "?" })
             : item.kind === "ACTIVITY"
-                ? tHomework("activityGoal", { count: item.target, activity: tHomework(`activity_${item.tag}`) })
+                ? item.quizMix ? tHomework("quizGoal", { count: quizQuestionCount(item.quizMix.sections) }) : tHomework("activityGoal", { count: item.target, activity: tHomework(`activity_${item.tag}`) })
             : tHomework("puzzleGoal", { count: item.target, theme: item.tag ? theme(item.tag) : "?" });
 
     const timelineText = (event: TimelineEvent) => {
         switch (event.type) {
             case "puzzle": return t(event.success ? "eventPuzzleSolved" : "eventPuzzleFailed", { name: event.name, rating: event.rating });
             case "practice": return t(event.status === "PERFECT" ? "eventLinePerfect" : event.status === "COMPLETED" ? "eventLineMistakes" : "eventLinePartial", { practice: event.practice, line: event.lineNumber ?? "?", count: event.mistakes });
-            case "play": return t("eventPlay", { kind: kindName(event.kind), detail: event.key.startsWith("level:") ? levelName(event.key.slice(6)) : event.key, score: event.score });
+            case "play": {
+                const quizLabel = `activity_${event.key.split(":").slice(0, 2).join(":")}`;
+                if (event.kind === "VISUAL_QUIZ" && tHomework.has(quizLabel)) return t("eventQuiz", { quiz: tHomework(quizLabel), score: event.score });
+                return t("eventPlay", { kind: kindName(event.kind), detail: event.key.startsWith("level:") ? levelName(event.key.slice(6)) : event.key, score: event.score });
+            }
             case "opening": return t("eventOpening", { opening: event.opening });
         }
     };
@@ -447,22 +460,36 @@ export default async function StudentProfilePage({ params }: { params: Promise<{
                             </table>
                         )}
                     </div>
-                    <div className={`${card} overflow-x-auto`}>
-                        <h3 className="font-bold px-4 pt-4">{t("lichessGames")}</h3>
+                    <div id="games" className={`${card} scroll-mt-20 overflow-x-auto`}>
+                        <h3 className="font-bold px-4 pt-4">{tGames("title")}</h3>
                         {profile.games.length === 0 ? <p className="p-4 text-sm text-gray-500">{t("noData")}</p> : (
                             <table className="min-w-full text-sm divide-y divide-gray-100 dark:divide-gray-700">
                                 <thead><tr><th className={th}>{t("date")}</th><th className={th}>{t("opponent")}</th><th className={th}>{t("result")}</th><th className={th}>{t("opening")}</th></tr></thead>
                                 <tbody className="divide-y divide-gray-100 dark:divide-gray-700">
-                                    {profile.games.map(game => (
-                                        <tr key={game.id}>
-                                            <td className={`${td} text-xs text-gray-500`}>{formatAt(game.playedAt)}</td>
-                                            <td className={td}><a href={`https://lichess.org/${game.lichessGameId}`} target="_blank" rel="noreferrer" className="text-blue-600 dark:text-blue-400 hover:underline">{game.playerColor === "WHITE" ? "♔" : "♚"} {game.opponentName ?? "?"}</a></td>
-                                            <td className={td}>{game.result ?? "—"}</td>
-                                            <td className="px-3 py-2 text-xs">{game.openingName ?? "—"}</td>
-                                        </tr>
-                                    ))}
+                                    {profile.games.map(game => {
+                                        const opponent = <>{game.playerColor === "WHITE" ? "♔" : "♚"} {gameLabels.opponent(game)}</>;
+                                        const linkClass = "text-blue-600 dark:text-blue-400 hover:underline";
+                                        return (
+                                            <tr key={game.id}>
+                                                <td className={`${td} text-xs text-gray-500`}>{formatAt(game.playedAt)}</td>
+                                                <td className={td}>{game.source
+                                                    ? <Link href={`/coach/students/${id}/games/${game.id}`} prefetch={false} className={linkClass}>{opponent}</Link>
+                                                    : game.lichessGameId
+                                                        ? <a href={`https://lichess.org/${game.lichessGameId}`} target="_blank" rel="noreferrer" className={linkClass}>{opponent}</a>
+                                                        : opponent}</td>
+                                                <td className={td}>{gameLabels.result(game)}</td>
+                                                <td className="px-3 py-2 text-xs">{game.openingName ?? "—"}</td>
+                                            </tr>
+                                        );
+                                    })}
                                 </tbody>
                             </table>
+                        )}
+                        {(gamePage > 1 || totals.gamesRecorded > GAMES_PAGE_SIZE) && (
+                            <nav aria-label={tGames("title")} className="flex justify-between gap-3 p-4 text-sm text-blue-600 dark:text-blue-400">
+                                {gamePage > 1 && <Link href={`/coach/students/${id}?gamePage=${gamePage - 1}#games`} prefetch={false} className="hover:underline">{tGames("newer")}</Link>}
+                                {totals.gamesRecorded > gamePage * GAMES_PAGE_SIZE && <Link href={`/coach/students/${id}?gamePage=${gamePage + 1}#games`} prefetch={false} className="ml-auto hover:underline">{tGames("older")}</Link>}
+                            </nav>
                         )}
                     </div>
                 </div>
@@ -471,6 +498,8 @@ export default async function StudentProfilePage({ params }: { params: Promise<{
             {/* Timeline */}
             <Section id="timeline" title={t("section_timeline")}>
                 <div className={`${card} p-4`}>
+                    <Link href={`/coach/dashboard?view=activity&student=${encodeURIComponent(id)}`} prefetch={false}
+                        className="mb-3 inline-block text-sm font-semibold text-blue-600 hover:underline dark:text-blue-400">{tCoach("allActivities")}</Link>
                     {profile.timeline.length === 0 ? <p className="text-sm text-gray-500">{t("noData")}</p> : (
                         <ol className="space-y-1 text-sm">
                             {profile.timeline.map((event, index) => (

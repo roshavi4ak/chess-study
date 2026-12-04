@@ -1,5 +1,6 @@
 "use client";
 
+import { recordStudentActivity } from "@/lib/recordStudentActivity";
 import { useEffect, useEffectEvent, useRef, useState, useSyncExternalStore, type CSSProperties } from "react";
 import { useTranslations } from "next-intl";
 import { Chessboard, defaultArrowOptions, type Arrow } from "react-chessboard";
@@ -7,6 +8,7 @@ import { ChevronFirst, ChevronLast, ChevronLeft, ChevronRight, Eraser, FileUp, P
 import LichessAnalysisLink from "@/components/LichessAnalysisLink";
 import { cn } from "@/lib/utils";
 import { fenAtPly, parseGameInput, type ViewerGame, type ViewerMove } from "@/lib/gameViewer";
+import type { StudyPosition, StudyRating, StudyStep } from "@/lib/annotatedGame";
 
 const DRAW_COLORS = [
     { key: "green", value: "#15781b" },
@@ -16,21 +18,32 @@ const DRAW_COLORS = [
 ] as const;
 type DrawColor = (typeof DRAW_COLORS)[number]["value"];
 
+const STUDY_COLORS: Record<StudyRating, DrawColor> = {
+    recommended: DRAW_COLORS[0].value,
+    other: DRAW_COLORS[2].value,
+    illegal: DRAW_COLORS[1].value,
+};
+
 const AUTOPLAY_MS = 1500;
 const subscribe = () => () => {};
 
 const control = "inline-flex h-11 min-w-11 items-center justify-center rounded-lg bg-gray-200 px-3 font-medium text-gray-900 hover:bg-gray-300 disabled:cursor-not-allowed disabled:opacity-40 dark:bg-gray-700 dark:text-white dark:hover:bg-gray-600";
 
-export default function GameViewer() {
+export default function GameViewer({ initialGame = null, initialOrientation = "white", study }: {
+    initialGame?: ViewerGame | null;
+    initialOrientation?: "white" | "black";
+    study?: StudyPosition[];
+}) {
     const t = useTranslations("WatchGame");
     const common = useTranslations("Common");
     const mounted = useSyncExternalStore(subscribe, () => true, () => false);
     const [input, setInput] = useState("");
     const [error, setError] = useState<string | null>(null);
-    const [game, setGame] = useState<ViewerGame | null>(null);
-    const [editing, setEditing] = useState(true);
+    const [game, setGame] = useState<ViewerGame | null>(initialGame);
+    const [editing, setEditing] = useState(!initialGame);
     const [ply, setPly] = useState(0);
-    const [orientation, setOrientation] = useState<"white" | "black">("white");
+    const [previewMove, setPreviewMove] = useState<StudyStep | null>(null);
+    const [orientation, setOrientation] = useState(initialOrientation);
     const [playing, setPlaying] = useState(false);
     // Drawings: the board keeps right-click arrows itself; marks and pen arrows live here.
     const [drawColor, setDrawColor] = useState<DrawColor>(DRAW_COLORS[0].value);
@@ -39,11 +52,19 @@ export default function GameViewer() {
     const [penMode, setPenMode] = useState(false);
     const [penStart, setPenStart] = useState<string | null>(null);
     const [boardKey, setBoardKey] = useState(0);
+    const boardRef = useRef<HTMLDivElement>(null);
     const moveListRef = useRef<HTMLDivElement>(null);
 
     const total = game?.moves.length ?? 0;
-    const fen = game ? fenAtPly(game, ply) : null;
     const lastMove = game && ply > 0 ? game.moves[ply - 1] : null;
+    const studyPosition = study?.[ply];
+    const fen = previewMove?.fen ?? (game ? fenAtPly(game, ply) : null);
+    const studyMove = previewMove ?? (studyPosition?.moveRating && lastMove
+        ? { ...lastMove, rating: studyPosition.moveRating }
+        : null);
+    const arrows = studyMove
+        ? [{ startSquare: studyMove.from, endSquare: studyMove.to, color: STUDY_COLORS[studyMove.rating] }, ...penArrows]
+        : penArrows;
 
     function clearDrawings(remountBoard = true) {
         setMarks({});
@@ -54,10 +75,19 @@ export default function GameViewer() {
 
     function goTo(next: number) {
         const target = Math.max(0, Math.min(total, next));
-        if (target === ply) return;
+        if (target === ply && !previewMove) return;
         // The board clears its own right-click arrows when the position changes.
         clearDrawings(false);
+        setPreviewMove(null);
         setPly(target);
+    }
+
+    function showPreview(move: StudyStep | null) {
+        const selection = move?.key === previewMove?.key ? null : move;
+        setPlaying(false);
+        clearDrawings();
+        setPreviewMove(selection);
+        if (selection) boardRef.current?.scrollIntoView({ block: "nearest" });
     }
 
     function load(text: string) {
@@ -66,6 +96,7 @@ export default function GameViewer() {
             setError(result.reason === "empty" ? t("errorEmpty") : t("errorInvalid"));
             return;
         }
+        recordStudentActivity({ action: "watch", subject: "" });
         setError(null);
         setGame(result.game);
         setPly(0);
@@ -145,7 +176,7 @@ export default function GameViewer() {
     }
 
     const squareStyles: Record<string, CSSProperties> = {};
-    if (lastMove) {
+    if (lastMove && !previewMove) {
         squareStyles[lastMove.from] = { backgroundColor: "rgba(155, 199, 0, 0.41)" };
         squareStyles[lastMove.to] = { backgroundColor: "rgba(155, 199, 0, 0.41)" };
     }
@@ -165,10 +196,24 @@ export default function GameViewer() {
                 <span className="truncate font-semibold text-gray-900 dark:text-white">{headers[side] ?? common(side === "White" ? "white" : "black")}</span>
                 {headers[`${side}Elo`] && <span className="text-sm text-gray-500 dark:text-gray-400">({headers[`${side}Elo`]})</span>}
             </span>
-            {ply === total && headers.Result && headers.Result !== "*" && <span className="font-mono text-sm font-bold text-gray-700 dark:text-gray-200">{resultFor(headers.Result, side)}</span>}
+            {ply === total && !previewMove && headers.Result && headers.Result !== "*" && <span className="font-mono text-sm font-bold text-gray-700 dark:text-gray-200">{resultFor(headers.Result, side)}</span>}
         </div>
     );
     const comment = ply === 0 ? game?.startComment : lastMove?.comment;
+    const studyT = useTranslations("LogicalChess");
+    const commentary = comment && (
+        <p className="whitespace-pre-line rounded-lg border-l-4 border-amber-400 bg-amber-50 px-3 py-2 text-sm text-amber-950 dark:bg-amber-950/40 dark:text-amber-100">
+            {studyPosition ? studyPosition.note.map((part, index) => typeof part === "string" ? part : (
+                <button key={index} type="button"
+                    aria-pressed={previewMove?.key === part.move.key}
+                    title={studyT(part.move.rating)}
+                    onClick={() => showPreview(part.move)}
+                    className="inline cursor-pointer rounded-sm px-0.5 font-medium text-blue-800 underline decoration-blue-400 underline-offset-2 hover:bg-blue-100 focus-visible:outline-2 focus-visible:outline-blue-600 aria-pressed:bg-blue-200 dark:text-blue-200 dark:hover:bg-blue-950 dark:aria-pressed:bg-blue-900">
+                    {part.text}
+                </button>
+            )) : comment}
+        </p>
+    );
     const details = [headers.Event, headers.Site?.startsWith("http") ? null : headers.Site, headers.Date?.replace(/\.\?\?/g, ""), headers.Round && t("round", { round: headers.Round })].filter(Boolean);
 
     return (
@@ -200,15 +245,15 @@ export default function GameViewer() {
             ) : (
                 <div className="flex flex-wrap items-center justify-between gap-3">
                     <p className="min-w-0 text-sm text-gray-600 dark:text-gray-300">{details.join(" · ")}</p>
-                    <button type="button" onClick={() => setEditing(true)} className="rounded-lg bg-gray-200 px-4 py-2 text-sm font-medium text-gray-900 hover:bg-gray-300 dark:bg-gray-700 dark:text-white dark:hover:bg-gray-600">{t("loadAnother")}</button>
+                    {!initialGame && <button type="button" onClick={() => setEditing(true)} className="rounded-lg bg-gray-200 px-4 py-2 text-sm font-medium text-gray-900 hover:bg-gray-300 dark:bg-gray-700 dark:text-white dark:hover:bg-gray-600">{t("loadAnother")}</button>}
                 </div>
             )}
 
             {game && fen && (
                 <div className="grid gap-5 lg:grid-cols-[minmax(0,640px)_minmax(0,1fr)]">
-                    <div className="space-y-2">
+                    <div className={cn("space-y-2", studyPosition && "lg:sticky lg:top-4 lg:self-start")}>
                         {player(orientation === "white" ? "Black" : "White")}
-                        <div className="aspect-square w-full" onContextMenu={event => event.preventDefault()}>
+                        <div ref={boardRef} className="aspect-square w-full" onContextMenu={event => event.preventDefault()}>
                             {mounted ? (
                                 <Chessboard
                                     key={boardKey}
@@ -218,7 +263,7 @@ export default function GameViewer() {
                                         boardOrientation: orientation,
                                         allowDragging: false,
                                         squareStyles,
-                                        arrows: penArrows,
+                                        arrows,
                                         arrowOptions: { ...defaultArrowOptions, color: drawColor, secondaryColor: DRAW_COLORS[1].value, tertiaryColor: DRAW_COLORS[2].value, opacity: 0.8 },
                                         clearArrowsOnClick: !penMode,
                                         animationDurationInMs: 200,
@@ -245,13 +290,23 @@ export default function GameViewer() {
                             <button type="button" className={control} onClick={() => { setPlaying(false); goTo(total); }} disabled={ply >= total} aria-label={t("last")} title={t("last")}><ChevronLast className="h-5 w-5" aria-hidden="true" /></button>
                             <button type="button" className={cn(control, "gap-2")} onClick={() => setOrientation(side => (side === "white" ? "black" : "white"))} title={t("flipShortcut")}><RefreshCw className="h-4 w-4" aria-hidden="true" />{t("flip")}</button>
                         </nav>
-                        <p className="text-sm text-gray-500 dark:text-gray-400" aria-live="polite">
-                            {total === 0 ? t("positionOnly") : ply === 0 ? t("startPosition", { total }) : t("moveProgress", { move: moveLabel(game.moves[ply - 1]), ply, total })}
-                        </p>
+                        <div className="flex flex-wrap items-baseline justify-between gap-x-3 gap-y-1">
+                            <p className="text-sm text-gray-500 dark:text-gray-400" aria-live="polite">
+                                {total === 0 ? t("positionOnly") : ply === 0 ? t("startPosition", { total }) : t("moveProgress", { move: moveLabel(game.moves[ply - 1]), ply, total })}
+                            </p>
+                            {studyPosition && (
+                                <button type="button" onClick={() => showPreview(null)} disabled={!previewMove}
+                                    className="text-sm font-medium text-blue-700 hover:underline disabled:invisible dark:text-blue-300">
+                                    {studyT("returnToGame")}
+                                </button>
+                            )}
+                        </div>
+                        {!!studyPosition?.lines.length && <StudyVariations lines={studyPosition.lines} selected={previewMove} onSelect={showPreview} />}
+                        {studyPosition && commentary}
 
                         {total > 0 && <MoveList moves={game.moves} ply={ply} onSelect={next => { setPlaying(false); goTo(next); }} listRef={moveListRef} label={t("moves")} />}
 
-                        {comment && <p className="rounded-lg border-l-4 border-amber-400 bg-amber-50 px-3 py-2 text-sm text-amber-950 dark:bg-amber-950/40 dark:text-amber-100">{comment}</p>}
+                        {!studyPosition && commentary}
 
                         <section aria-label={t("drawTitle")} className="space-y-3 rounded-xl border border-gray-200 bg-white p-3 dark:border-gray-700 dark:bg-gray-800/60">
                             <div className="flex flex-wrap items-center gap-2">
@@ -284,6 +339,40 @@ export default function GameViewer() {
     );
 }
 
+function StudyVariations({ lines, selected, onSelect }: {
+    lines: StudyPosition["lines"];
+    selected: StudyStep | null;
+    onSelect: (move: StudyStep) => void;
+}) {
+    const variationT = useTranslations("LogicalChess");
+
+    return (
+        <section aria-label={variationT("variations")} className="space-y-2 rounded-xl border border-gray-200 bg-white p-3 dark:border-gray-700 dark:bg-gray-800/60">
+            <h2 className="font-semibold text-gray-900 dark:text-white">{variationT("variations")}</h2>
+            {lines.map((line, lineIndex) => (
+                <div key={lineIndex} className="flex flex-wrap gap-1">
+                    {line.map(move => {
+                        const { key, label, rating } = move;
+                        const active = selected?.key === key;
+                        return (
+                            <button key={key} type="button" aria-pressed={active}
+                                aria-label={`${label} · ${variationT(rating)}`} title={variationT(rating)}
+                                onClick={() => onSelect(move)}
+                                className={cn(
+                                    "rounded border-b-2 px-2 py-1 font-mono text-sm text-gray-900 dark:text-gray-100",
+                                    active ? "bg-gray-200 ring-1 ring-gray-500 dark:bg-gray-700" : "hover:bg-gray-100 dark:hover:bg-gray-700",
+                                )}
+                                style={{ borderColor: STUDY_COLORS[rating] }}>
+                                {label}
+                            </button>
+                        );
+                    })}
+                </div>
+            ))}
+        </section>
+    );
+}
+
 function moveLabel(move: ViewerMove) {
     return `${move.moveNumber}${move.color === "w" ? "." : "..."} ${move.san}`;
 }
@@ -308,7 +397,7 @@ function MoveList({ moves, ply, onSelect, listRef, label }: {
     });
     const cell = (moveIndex?: number) => moveIndex === undefined
         ? <span className="px-2 py-1 text-gray-400">…</span>
-        : <button type="button" onClick={() => onSelect(moveIndex)} aria-current={moveIndex === ply}
+        : <button type="button" onClick={() => onSelect(moveIndex)} aria-current={moveIndex === ply} aria-label={moveLabel(moves[moveIndex - 1])}
             className={cn("rounded px-2 py-1 text-left font-medium", moveIndex === ply ? "bg-blue-600 text-white" : "text-gray-900 hover:bg-gray-100 dark:text-gray-100 dark:hover:bg-gray-700")}>
             {moves[moveIndex - 1].san}
         </button>;
