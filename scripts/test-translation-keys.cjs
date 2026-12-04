@@ -25,10 +25,19 @@ for (const file of files(path.join(root, 'src'))) {
     // Also: const [t, tOther] = await Promise.all([getTranslations("A"), getTranslations("B")...])
     for (const match of source.matchAll(/const\s+\[([^\]]+)\]\s*=\s*await\s+Promise\.all\(\[([\s\S]*?)\]\)/g)) {
         const names = match[1].split(',').map(name => name.trim());
-        const calls = [...match[2].matchAll(/getTranslations\(\s*["']([\w.]+)["']\s*\)|[\w.]+\([^()]*\)/g)];
+        // Split the array at top-level commas so plain values (e.g. `searchParams`) keep positions aligned.
+        const items = [];
+        let depth = 0, start = 0;
+        for (let i = 0; i < match[2].length; i++) {
+            const c = match[2][i];
+            if ('([{'.includes(c)) depth++;
+            else if (')]}'.includes(c)) depth--;
+            else if (c === ',' && depth === 0) { items.push(match[2].slice(start, i)); start = i + 1; }
+        }
+        items.push(match[2].slice(start));
         names.forEach((name, index) => {
-            const ns = calls[index] && calls[index][1];
-            if (ns) bindings.push([null, name, ns]);
+            const ns = items[index] && /^\s*getTranslations\(\s*["']([\w.]+)["']\s*\)\s*$/.exec(items[index]);
+            if (ns) bindings.push([null, name, ns[1]]);
         });
     }
     for (const [, variable, ns] of bindings) {
