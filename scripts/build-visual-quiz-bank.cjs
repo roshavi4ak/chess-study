@@ -15,6 +15,8 @@ const names = { p: ['pawn', 'пешка'], n: ['knight', 'кон'], b: ['bishop'
 const side = { w: ['White', 'белите'], b: ['Black', 'черните'] };
 const goals = { plan: ['Which plan forces mate in {n}?', 'Кой план води до форсиран мат в {n}?'], bestMove: ['Which listed move forces mate in {n}?', 'Кой от предложените ходове води до мат в {n}?'], endgames: ['Which listed move forces mate in {n} in this endgame?', 'Кой от предложените ходове води до мат в {n} в този ендшпил?'] };
 const text = value => [value, value];
+// Answer options hide +/# so the notation itself never reveals which move checks or mates.
+const plain = san => san.replace(/[+#]$/, '');
 const opposite = color => color === 'w' ? 'b' : 'w';
 const uci = move => move.from + move.to + (move.promotion || '');
 const play = (game, move) => game.move({ from: move.slice(0, 2), to: move.slice(2, 4), promotion: move[4] });
@@ -192,13 +194,13 @@ function tactical(level, game, moves, line, themes) {
     }
     const suffix = n => n === 1 ? ['one move', 'един ход'] : [`${n} moves`, `${n} хода`];
     if (topic === 'sacrifice') {
-        const choices = [text(solution.san), ...wrong.map(move => text(move.san))];
+        const choices = [text(plain(solution.san)), ...wrong.map(move => text(plain(move.san)))];
         add(level, topic, game, [`This position contains a sacrificial tactic. Which move forces mate within ${suffix(mateCount)[0]}?`, `В позицията има комбинация с жертва. Кой ход води до форсиран мат в ${suffix(mateCount)[1]}?`], choices[0], choices.slice(1),
             [`${solution.san} forces mate against every reply within the stated number of moves.`, `${solution.san} води до мат в посочения брой ходове срещу всеки отговор.`]);
         return;
     }
-    const choice = move => topic !== 'plan' ? text(move.san) : move.san.includes('+') || move.san.includes('#')
-        ? [`Check with ${move.san}`, `Дай шах с ${move.san}`] : move.captured ? [`Capture with ${move.san}`, `Вземи с ${move.san}`] : [`Prepare with ${move.san}`, `Подготви с ${move.san}`];
+    const choice = move => topic !== 'plan' ? text(plain(move.san)) : move.san.includes('+') || move.san.includes('#')
+        ? [`Check with ${plain(move.san)}`, `Дай шах с ${plain(move.san)}`] : move.captured ? [`Capture with ${plain(move.san)}`, `Вземи с ${plain(move.san)}`] : [`Prepare with ${plain(move.san)}`, `Подготви с ${plain(move.san)}`];
     add(level, topic, game, goals[topic].map((prompt, i) => prompt.replace('{n}', suffix(mateCount)[i])), choice(solution), wrong.map(choice),
         [`${solution.san} is the only listed first move that forces mate within ${suffix(mateCount)[0]}.`, `${solution.san} е единственият предложен първи ход, който води до форсиран мат в ${suffix(mateCount)[1]}.`]);
 }
@@ -212,8 +214,8 @@ function threat(level, game, color) {
     const mates = moves.filter(move => move.san.endsWith('#'));
     if (mates.length !== 1) return;
     const right = mates[0];
-    add(level, 'threat', game, [`If ${side[other][0]} could move now, what mate in one would they play?`, `Ако ${side[other][1]} можеха да играят сега, с кой ход биха дали мат?`], text(right.san),
-        moves.filter(move => move !== right).sort((a, b) => Number(/[+x]/.test(b.san)) - Number(/[+x]/.test(a.san))).map(move => text(move.san)),
+    add(level, 'threat', game, [`If ${side[other][0]} could move now, what mate in one would they play?`, `Ако ${side[other][1]} можеха да играят сега, с кой ход биха дали мат?`], text(plain(right.san)),
+        moves.filter(move => move !== right).sort((a, b) => Number(/[+x]/.test(b.san)) - Number(/[+x]/.test(a.san))).map(move => text(plain(move.san))),
         [`${right.san} would give checkmate. Use that threat to decide what your next move needs to prevent.`, `${right.san} би било мат. Прецени как следващият ти ход може да спре тази заплаха.`]);
 }
 

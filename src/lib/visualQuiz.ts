@@ -168,7 +168,7 @@ export const VISUAL_QUIZ_QUESTIONS: Record<VisualQuizLevel, readonly QuizQuestio
         {
             topic: "evaluation", fen: "2K5/2P1k3/8/8/8/8/r7/5R2 w - - 0 1",
             prompt: ["Which listed move keeps the win in this Lucena-style position?", "Кой от предложените ходове запазва победата в тази позиция от типа Лусена?"],
-            choices: [notation("Rf6"), notation("Rf7+"), notation("Rf8"), notation("Rf4")], correct: 3,
+            choices: [notation("Rf6"), notation("Rf7"), notation("Rf8"), notation("Rf4")], correct: 3,
             explanation: ["Rf4 keeps the win and prepares to use the rook to shield the king from lateral checks. Each of the other listed moves gives up the win.", "Rf4 запазва победата и подготвя прикритие с топа срещу страничните шахове. Всеки от останалите предложени ходове изпуска победата."],
         },
         {
