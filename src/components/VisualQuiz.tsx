@@ -8,7 +8,12 @@ import { scoreQuizQuestions, VISUAL_QUIZ_QUESTIONS, type QuizQuestion } from "@/
 import { isVisualQuizLevel, VISUAL_QUIZ_LEVELS, type VisualQuizLevel } from "@/lib/visualQuizLevels";
 import VisualQuizBoard from "@/components/VisualQuizBoard";
 
-export default function VisualQuiz({ assignedLevel, assignmentId, tracked = false }: { assignedLevel?: VisualQuizLevel; assignmentId?: string; tracked?: boolean }) {
+export default function VisualQuiz({ assignedLevel, assignmentId, tracked = false, guestRounds }: {
+    assignedLevel?: VisualQuizLevel;
+    assignmentId?: string;
+    tracked?: boolean;
+    guestRounds?: Record<VisualQuizLevel, QuizQuestion[][]>;
+}) {
     const t = useTranslations("VisualQuiz");
     const language = useLocale() === "bg" ? 1 : 0;
     const [level, setLevel] = useState<VisualQuizLevel>(assignedLevel ?? "easy");
@@ -17,13 +22,18 @@ export default function VisualQuiz({ assignedLevel, assignmentId, tracked = fals
     const [finished, setFinished] = useState(false);
     const [saveStatus, setSaveStatus] = useState<"saved" | "signed-out" | "failed" | "unavailable" | "reserved" | null>(null);
     const [round, setRound] = useState<{ roundId: string; questions: readonly (QuizQuestion & { level: VisualQuizLevel })[] } | null>(null);
+    // Keep an active guest round stable if the server refreshes the page payload.
+    const [guestRoundSet] = useState(guestRounds);
+    const [guestRoundIndex, setGuestRoundIndex] = useState<Partial<Record<VisualQuizLevel, number>>>({});
     const [pending, startTransition] = useTransition();
     const attemptId = useRef<string | null>(null);
     const questionHeading = useRef<HTMLHeadingElement>(null);
     const nextButton = useRef<HTMLButtonElement>(null);
     const resultHeading = useRef<HTMLHeadingElement>(null);
 
-    const questions = round?.questions ?? VISUAL_QUIZ_QUESTIONS[level];
+    const guestSamples = guestRoundSet?.[level];
+    const guestIndex = guestRoundIndex[level] ?? 0;
+    const questions = round?.questions ?? guestSamples?.[guestIndex] ?? VISUAL_QUIZ_QUESTIONS[level];
     const question = questions[index];
     const answer = answers[index];
     const answered = answer !== undefined;
@@ -62,6 +72,10 @@ export default function VisualQuiz({ assignedLevel, assignmentId, tracked = fals
     }
 
     function save() {
+        if (guestRoundSet) {
+            setSaveStatus("signed-out");
+            return;
+        }
         attemptId.current ??= crypto.randomUUID();
         const id = attemptId.current;
         startTransition(async () => {
@@ -87,11 +101,16 @@ export default function VisualQuiz({ assignedLevel, assignmentId, tracked = fals
         requestAnimationFrame(() => resultHeading.current?.focus());
     }
 
+    function replay() {
+        if (guestSamples?.length) setGuestRoundIndex({ ...guestRoundIndex, [level]: (guestIndex + 1) % guestSamples.length });
+        reset(level);
+    }
+
     const buttonClass = "min-h-11 rounded-lg bg-indigo-700 px-4 py-2 font-semibold text-white hover:bg-indigo-800 disabled:opacity-60";
     const needsStart = tracked && !round;
 
     return (
-        <section className="space-y-5">
+        <section className="space-y-4 sm:space-y-5">
             <div className="flex flex-wrap items-center justify-between gap-3 border-b border-slate-200 pb-4 dark:border-slate-700">
                 {assignedLevel ? <p className="font-medium text-indigo-700 dark:text-indigo-300">{t("assigned", { level: t(`level_${level}`) })}</p> : assignmentId ? (
                     <p className="font-medium text-indigo-700 dark:text-indigo-300">{t("assignedMix")}</p>
@@ -116,17 +135,19 @@ export default function VisualQuiz({ assignedLevel, assignmentId, tracked = fals
                     <p role="status">{pending ? t("saving") : saveStatus ? t(saveStatus) : ""}</p>
                     <div className="flex flex-wrap items-center gap-4">
                         {saveStatus === "failed" && <button type="button" className={buttonClass} onClick={save}>{t("retrySave")}</button>}
-                        {assignmentId ? <Link href="/dashboard" className="font-medium text-indigo-700 hover:underline dark:text-indigo-300">{t("homework")}</Link> : <button type="button" className={buttonClass} disabled={pending} onClick={() => reset(level)}>{t(tracked ? "anotherRound" : "playAgain")}</button>}
+                        {assignmentId ? <Link href="/dashboard" className="font-medium text-indigo-700 hover:underline dark:text-indigo-300">{t("homework")}</Link> : <button type="button" className={buttonClass} disabled={pending} onClick={replay}>{t(tracked || guestRoundSet ? "anotherRound" : "playAgain")}</button>}
                     </div>
                 </div>
             ) : (
-                <div className="grid items-start gap-5 md:grid-cols-[minmax(0,1fr)_minmax(0,1fr)] md:gap-8">
-                    <VisualQuizBoard question={question} />
-                    <div className="space-y-4">
-                        <div className="space-y-2">
-                            <p className="text-sm font-semibold text-indigo-700 dark:text-indigo-300">{t(`topic_${question.topic}`)}{round && assignmentId && ` · ${t(`level_${round.questions[index].level}`)}`}</p>
-                            <h2 ref={questionHeading} tabIndex={-1} className="text-xl font-bold sm:text-2xl">{question.prompt[language]}</h2>
-                        </div>
+                <div className="grid items-start gap-3 md:grid-cols-2 md:grid-rows-[auto_1fr] md:gap-x-8 md:gap-y-4">
+                    <div className="space-y-1 md:col-start-2 md:row-start-1 md:space-y-2">
+                        <p className="text-sm font-semibold text-indigo-700 dark:text-indigo-300">{t(`topic_${question.topic}`)}{round && assignmentId && ` · ${t(`level_${round.questions[index].level}`)}`}</p>
+                        <h2 ref={questionHeading} tabIndex={-1} className="text-xl font-bold sm:text-2xl">{question.prompt[language]}</h2>
+                    </div>
+                    <div className="mx-auto w-full max-w-[clamp(14rem,36svh,20rem)] md:col-start-1 md:row-span-2 md:row-start-1 md:max-w-none">
+                        <VisualQuizBoard question={question} />
+                    </div>
+                    <div className="space-y-4 md:col-start-2 md:row-start-2">
                         <ol className="space-y-2">
                             {question.choices.map((choice, choiceIndex) => {
                                 const correct = answered && choiceIndex === question.correct;

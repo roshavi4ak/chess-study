@@ -14,7 +14,9 @@ const { Chess } = require('chess.js');
 const { sourceLoader, fakeBoard } = require('./test-support/chessnut.cjs');
 const messages = Object.fromEntries(['en','bg'].map(locale => [locale, require(`../messages/${locale}.json`)]));
 let saves, peripheral;
+let viewer;
 const load = sourceLoader({
+    'next-auth/react': { useSession: () => ({ data: viewer && { user: viewer } }) },
     'react-chessboard': { Chessboard: ({ options }) => {
         const game = new Chess(options.position);
         return React.createElement('div', { 'data-testid': 'board', 'data-position': options.position },
@@ -54,10 +56,20 @@ async function connect(locale = 'en') {
 }
 function play(fen, uci) { const game = new Chess(fen); game.move({ from: uci.slice(0,2), to: uci.slice(2,4), promotion: uci[4] }); return game.fen(); }
 beforeEach(() => {
+    viewer = { role: 'COACH' };
     saves = []; peripheral = fakeBoard();
     Object.defineProperty(navigator, 'bluetooth', { configurable: true, value: peripheral.bluetooth });
 });
 afterEach(async () => { await act(async () => cleanup()); });
+
+for (const [user, visible] of [[null, false], [{ role: 'STUDENT' }, false], [{ role: 'STUDENT', chessnutEnabled: true }, true]]) {
+    test(`Chessnut visibility for ${JSON.stringify(user)}`, () => {
+        viewer = user;
+        mount();
+        assert.equal(!!screen.queryByRole('button', { name: messages.en.Chessnut.connect }), visible);
+        assert.ok(position());
+    });
+}
 
 for (const locale of ['en','bg']) test(`${locale}: opponent LEDs wait for physical confirmation before saving completion`, async () => {
     const selected = mount(undefined, locale);

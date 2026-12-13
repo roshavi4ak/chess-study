@@ -11,6 +11,7 @@ import CoachDashboardStudents, { type DashboardStudent } from "@/components/Coac
 import { dashboardHref, dashboardPagination, DASHBOARD_PAGE_SIZE, filterDashboardStudents, needsAttention, parseDashboardFilters, type DashboardParams } from "@/lib/coachDashboard";
 import { loadDashboardActivity, loadDashboardTeams, type DashboardActivity } from "@/lib/coachDashboardData";
 import { activityKinds, type ActivityKind } from "@/lib/studentActivity";
+import { activityReviewHref } from "@/lib/attemptReview";
 
 export default async function CoachDashboard({ searchParams }: { searchParams: Promise<DashboardParams> }) {
     const viewer = await getViewer();
@@ -104,9 +105,9 @@ export default async function CoachDashboard({ searchParams }: { searchParams: P
 }
 
 async function DashboardHistory({ rows, locale }: { rows: DashboardActivity[]; locale: string }) {
-    const [t, bots, endgames, worlds, games, defense] = await Promise.all([
+    const [t, bots, endgames, worlds, games, defense, homework] = await Promise.all([
         getTranslations("CoachDashboard"), getTranslations("Bots"), getTranslations("Endgames"),
-        getTranslations("MiniGames"), getTranslations("GameHistory"), getTranslations("DefenseLevels"),
+        getTranslations("MiniGames"), getTranslations("GameHistory"), getTranslations("DefenseLevels"), getTranslations("CoachHomework"),
     ]);
     const date = new Intl.DateTimeFormat(locale, { day: "numeric", month: "short", year: "numeric", timeZone: "Europe/Sofia" });
     const time = new Intl.DateTimeFormat(locale, { hour: "2-digit", minute: "2-digit", timeZone: "Europe/Sofia" });
@@ -119,6 +120,10 @@ async function DashboardHistory({ rows, locale }: { rows: DashboardActivity[]; l
         if (!label && item.kind === "endgame" && endgames.has(`${subject}.title`)) label = endgames(`${subject}.title`);
         if (!label && item.kind === "defense" && /^(?:[1-9]|10)$/.test(subject)) label = defense("level", { level: subject });
         if (!label && item.kind === "minigame" && worlds.has(`${subject}Name`)) label = worlds(`${subject}Name`);
+        if (item.kind === "visualQuiz") {
+            const quizLabel = `activity_${subject.split(":").slice(0, 2).join(":")}`;
+            label = homework.has(quizLabel) ? homework(quizLabel) : t("activityTypes.visualQuiz");
+        }
         label ??= (item.source === "event" && item.page && !subject ? t(`pageNames.${item.page}`) : null)
             ?? (subject && !/^(race|tournament):/.test(subject) ? subject : t(`activityTypes.${item.kind}`));
         const profile = `/coach/students/${item.userId}`;
@@ -126,7 +131,7 @@ async function DashboardHistory({ rows, locale }: { rows: DashboardActivity[]; l
         if (item.reviewId) {
             if (item.source === "game") href = `${profile}/games/${item.reviewId}`;
             else if (item.source === "race") href = `/race/contest/${item.reviewId}`;
-            else href = `${profile}/activity/${item.source}/${item.reviewId}`;
+            else if (item.source === "puzzle" || item.source === "practice" || item.source === "play") href = activityReviewHref(item.userId, item.source, item.reviewId);
         } else if (item.page && item.kind !== "site") {
             href = subject ? `${item.page}/${encodeURIComponent(subject)}` : item.page;
         }

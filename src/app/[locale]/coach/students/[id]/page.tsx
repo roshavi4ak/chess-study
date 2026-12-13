@@ -1,4 +1,6 @@
-import { getCoachContext } from "@/lib/clubAccess";
+import { refresh } from "next/cache";
+import { prisma } from "@/lib/db";
+import { getCoachContext, requireCoachOf } from "@/lib/clubAccess";
 import { notFound, redirect } from "next/navigation";
 import Image from "next/image";
 import { getLocale, getTranslations } from "next-intl/server";
@@ -105,6 +107,19 @@ export default async function StudentProfilePage({ params, searchParams }: {
 
     const { student, summary, level, totals } = profile;
     const { coachId } = coach;
+    const clubId = coach.clubId;
+    const enabled = student.chessnutEnabled;
+    async function changeChessnutVisibility() {
+        "use server";
+        const current = await requireCoachOf(id);
+        if (current.clubId !== clubId) throw new Error("Club changed");
+        await prisma.clubMembership.update({
+            where: { userId_clubId: { userId: id, clubId } },
+            data: { chessnutEnabled: !enabled },
+        });
+        refresh();
+    }
+
     const dayFormat = new Intl.DateTimeFormat(locale, { day: "numeric", month: "short", year: "numeric", timeZone: "UTC" });
     const formatDay = (day: string) => dayFormat.format(new Date(`${day}T00:00:00Z`));
     const dateTime = new Intl.DateTimeFormat(locale, { day: "numeric", month: "short", hour: "2-digit", minute: "2-digit", timeZone: "Europe/Sofia" });
@@ -168,6 +183,7 @@ export default async function StudentProfilePage({ params, searchParams }: {
                         )}
                         <span className="px-2 py-0.5 rounded bg-blue-100 text-blue-800 dark:bg-blue-900 dark:text-blue-200">🎓 {levelName(level.currentId)}</span>
                         <span className="px-2 py-0.5 rounded bg-amber-100 text-amber-800 dark:bg-amber-900 dark:text-amber-200">🏆 {tLeagues("yourLeague", { tier: tLeagues(`tier_${student.league}`) })}</span>
+                        {student.weeklyLeagueBadge && <span className="px-2 py-0.5 rounded bg-amber-100 text-amber-800 dark:bg-amber-900 dark:text-amber-200">{tLeagues("weeklyBadge", { tier: tLeagues(`tier_${student.weeklyLeagueBadge}`) })}</span>}
                         {summary.flags.includes("inactive") && <span className="px-2 py-0.5 rounded bg-gray-200 dark:bg-gray-700">{tHomework("flagInactive")}</span>}
                         {summary.flags.includes("backlog") && <span className="px-2 py-0.5 rounded bg-amber-100 text-amber-800 dark:bg-amber-900 dark:text-amber-200">{tHomework("flagBacklog")}</span>}
                     </div>
@@ -189,6 +205,13 @@ export default async function StudentProfilePage({ params, searchParams }: {
                     </div>
                 </div>
             </div>
+
+            <form action={changeChessnutVisibility} className={`${card} flex items-center justify-between gap-3 p-4`}>
+                <span className="text-sm">{t(enabled ? "chessnutVisible" : "chessnutHidden")}</span>
+                <button type="submit" className="rounded-lg border border-blue-500 px-3 py-2 text-sm font-medium text-blue-700 dark:text-blue-300">
+                    {t(enabled ? "hideChessnut" : "showChessnut")}
+                </button>
+            </form>
 
             <nav className="sticky top-0 z-10 -mx-4 px-4 py-2 bg-gray-50/90 dark:bg-gray-900/90 backdrop-blur flex gap-2 overflow-x-auto text-sm">
                 {SECTIONS.map(section => <a key={section} href={`#${section}`} className="px-3 py-1 rounded-full bg-white dark:bg-gray-800 shadow-sm whitespace-nowrap hover:bg-blue-50 dark:hover:bg-gray-700">{t(`section_${section}`)}</a>)}

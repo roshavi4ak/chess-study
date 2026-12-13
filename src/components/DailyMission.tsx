@@ -68,48 +68,52 @@ export default function DailyMission() {
     const weekdayFormatter = new Intl.DateTimeFormat(locale, { weekday: "short", timeZone: "UTC" });
     const dueFormatter = new Intl.DateTimeFormat(locale, { weekday: "long", day: "numeric", month: "long", timeZone: "UTC" });
 
+    const homework = [...mission.homework].sort((a, b) => Number(a.complete) - Number(b.complete));
+    const hasPendingHomework = homework.length > 0 && !homework[0].complete;
+    const homeworkSection = homework.length > 0 && (
+        <div className="space-y-4">
+            <div className="flex items-center gap-2">
+                <GraduationCap className="h-6 w-6 text-indigo-600 dark:text-indigo-400" />
+                <h2 className="text-xl font-bold text-gray-900 dark:text-white">{t("homeworkTitle")}</h2>
+            </div>
+            <ul className="space-y-5">
+                {homework.map(item => (
+                    <Task
+                        key={item.id}
+                        icon={item.kind === "PRACTICE" ? <Repeat className="h-6 w-6" /> : item.kind === "LEVEL" ? <GraduationCap className="h-6 w-6" /> : <Puzzle className="h-6 w-6" />}
+                        title={item.kind === "PRACTICE"
+                            ? t("homeworkPractice", { count: item.target, practice: item.practiceName ?? "" })
+                            : item.kind === "LEVEL"
+                                ? t("homeworkLevel", { level: levelName(item.tag) })
+                                : item.kind === "ACTIVITY"
+                                    ? item.quizMix ? tHomework("quizGoal", { count: quizQuestionCount(item.quizMix.sections) }) : tHomework("activityGoal", { count: item.target, activity: tHomework(`activity_${item.tag}`) })
+                                : t("homeworkPuzzles", { count: item.target, theme: item.tag ? themeName(item.tag) : "" })}
+                        done={item.done}
+                        total={item.target}
+                    >
+                        <p className="text-sm text-gray-500 dark:text-gray-400">{t("homeworkDue", { date: dueFormatter.format(new Date(`${item.dueOn}T00:00:00Z`)) })}</p>
+                        {item.note && <p className="text-sm italic text-gray-700 dark:text-gray-300">“{item.note}”</p>}
+                        {!item.complete && (
+                            <Link
+                                href={item.kind === "PRACTICE" ? `/practices/${item.practiceId}` : item.kind === "LEVEL" ? "/levels" : item.kind === "ACTIVITY" && isHomeworkActivity(item.tag)
+                                    ? homeworkActivityHref(item.tag, item.id)
+                                    : `/puzzles/play?tag=${encodeURIComponent(item.tag ?? "")}`}
+                                className="inline-block px-3 py-1.5 rounded-lg bg-indigo-600 text-white text-sm font-medium hover:bg-indigo-700"
+                            >
+                                {t("start")}
+                            </Link>
+                        )}
+                    </Task>
+                ))}
+            </ul>
+        </div>
+    );
+
     return (
         <section className="bg-white dark:bg-gray-800 shadow rounded-lg p-4 sm:p-6 space-y-6">
-            {mission.homework.length > 0 && (
-                <div className="space-y-4">
-                    <div className="flex items-center gap-2">
-                        <GraduationCap className="h-6 w-6 text-indigo-600 dark:text-indigo-400" />
-                        <h2 className="text-xl font-bold text-gray-900 dark:text-white">{t("homeworkTitle")}</h2>
-                    </div>
-                    <ul className="space-y-5">
-                        {mission.homework.map(item => (
-                            <Task
-                                key={item.id}
-                                icon={item.kind === "PRACTICE" ? <Repeat className="h-6 w-6" /> : item.kind === "LEVEL" ? <GraduationCap className="h-6 w-6" /> : <Puzzle className="h-6 w-6" />}
-                                title={item.kind === "PRACTICE"
-                                    ? t("homeworkPractice", { count: item.target, practice: item.practiceName ?? "" })
-                                    : item.kind === "LEVEL"
-                                        ? t("homeworkLevel", { level: levelName(item.tag) })
-                                        : item.kind === "ACTIVITY"
-                                            ? item.quizMix ? tHomework("quizGoal", { count: quizQuestionCount(item.quizMix.sections) }) : tHomework("activityGoal", { count: item.target, activity: tHomework(`activity_${item.tag}`) })
-                                        : t("homeworkPuzzles", { count: item.target, theme: item.tag ? themeName(item.tag) : "" })}
-                                done={item.done}
-                                total={item.target}
-                            >
-                                <p className="text-sm text-gray-500 dark:text-gray-400">{t("homeworkDue", { date: dueFormatter.format(new Date(`${item.dueOn}T00:00:00Z`)) })}</p>
-                                {item.note && <p className="text-sm italic text-gray-700 dark:text-gray-300">“{item.note}”</p>}
-                                {!item.complete && (
-                                    <Link
-                                        href={item.kind === "PRACTICE" ? `/practices/${item.practiceId}` : item.kind === "LEVEL" ? "/levels" : item.kind === "ACTIVITY" && isHomeworkActivity(item.tag)
-                                            ? homeworkActivityHref(item.tag, item.id)
-                                            : `/puzzles/play?tag=${encodeURIComponent(item.tag ?? "")}`}
-                                        className="inline-block px-3 py-1.5 rounded-lg bg-indigo-600 text-white text-sm font-medium hover:bg-indigo-700"
-                                    >
-                                        {t("start")}
-                                    </Link>
-                                )}
-                            </Task>
-                        ))}
-                    </ul>
-                    <div className="border-t border-gray-200 dark:border-gray-700" />
-                </div>
+            {hasPendingHomework && (
+                <div className="space-y-4 border-b border-gray-200 pb-6 dark:border-gray-700">{homeworkSection}</div>
             )}
-
             <div className="flex items-center gap-2">
                 <Star className="h-6 w-6 text-yellow-500 fill-yellow-400" />
                 <h2 className="text-xl font-bold text-gray-900 dark:text-white">{t("title")}</h2>
@@ -172,6 +176,8 @@ export default function DailyMission() {
                     <Link href="/practices" className="text-blue-600 dark:text-blue-400 font-medium hover:underline">{t("chooseOpening")} &rarr;</Link>
                 </p>
             )}
+
+            {!hasPendingHomework && homeworkSection}
 
             <div className="border-t border-gray-200 dark:border-gray-700 pt-4">
                 <div className="flex justify-between items-baseline gap-2 mb-3">

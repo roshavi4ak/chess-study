@@ -222,19 +222,33 @@ assert.equal(curriculum.testPassed(curriculum.TEST_PASS - 1), false);
 
 // ----- Leagues -----
 const leagues = loadSource('../src/lib/leagues.ts');
-const members = Array.from({ length: 25 }, (_, index) => ({ id: `u${String(index).padStart(2, '0')}`, tier: 'WOOD' }));
-const groups = leagues.formGroups([...members, { id: 'z', tier: 'GOLD' }]);
-assert.deepEqual(groups.map(group => [group.tier, group.members.length]), [['WOOD', 9], ['WOOD', 9], ['WOOD', 7], ['GOLD', 1]]);
+const members = Array.from({ length: 4 }, (_, index) => ({ id: `w${index}`, tier: 'WOOD' }));
+const upper = Array.from({ length: 4 }, (_, index) => ({ id: `s${index}`, tier: 'STONE' }));
+assert.deepEqual(leagues.formGroups([...members, ...upper.slice(1)]).map(group => group.members.length), [7]);
+assert.deepEqual(leagues.formGroups([...members, ...upper]).map(group => [group.tier, group.members.length]), [['WOOD', 4], ['STONE', 4]]);
 assert.deepEqual(leagues.formGroups([...members].reverse()).map(group => group.members.map(m => m.id)), leagues.formGroups(members).map(group => group.members.map(m => m.id)), 'groups do not depend on order');
-const ranked = leagues.rankGroup([
-    { id: 'a', name: 'A', points: 10 }, { id: 'b', name: 'B', points: 30 }, { id: 'c', name: 'C', points: 20 },
-    { id: 'd', name: 'D', points: 5 }, { id: 'e', name: 'E', points: 0 },
-], 'WOOD');
-assert.deepEqual(ranked.map(row => [row.id, row.rank, row.promotes]), [['b', 1, true], ['c', 2, true], ['a', 3, true], ['d', 4, false], ['e', 5, false]]);
-assert.equal(leagues.rankGroup([{ id: 'x', name: 'X', points: 0 }], 'WOOD')[0].promotes, false, 'no points, no promotion');
-assert.equal(leagues.rankGroup([{ id: 'x', name: 'X', points: 99 }], 'DIAMOND')[0].promotes, false, 'Diamond is the top');
+const result = (id, points, practiceDays = 10, practiceWeeks = 4, tier = 'WOOD') => ({ id, tier, points, practiceDays, practiceWeeks });
+const ranked = leagues.rankGroup([result('a', 150, 9), result('b', 140, 11, 3), result('c', 130, 10, 4, 'STONE'), result('d', 120), result('e', 110), result('f', 100)], 'WOOD');
+assert.deepEqual(ranked.filter(row => row.promotes).map(row => row.id), ['d', 'e'], 'up to two eligible students in the group’s promotion tier');
+assert.deepEqual(leagues.rankGroup([result('a', 120), result('b', 110), result('c', 110)], 'WOOD').map(row => [row.rank, row.promotes]), [[1, true], [2, false], [2, false]], 'a tie at the cutoff holds the last spot');
+assert.equal(leagues.rankGroup([result('x', 200, 15, 5, 'DIAMOND')], 'DIAMOND')[0].promotes, false, 'Diamond is the top');
 assert.equal(leagues.nextTier('WOOD'), 'STONE');
 assert.equal(leagues.nextTier('DIAMOND'), 'DIAMOND');
+assert.equal(leagues.nextLeagueMonth('2026-12-01'), '2027-01-01');
+
+const { monthlyLeagueEffort } = loadSource('../src/lib/leagueEffort.ts');
+const session = day => ({ kind: 'COORDINATES', createdAt: at(day) });
+const december = ['01', '02', '03', '07', '08', '10', '14', '18', '21', '31'].map(day => session(`2026-12-${day}`));
+const decMidnight = { kind: 'COORDINATES', createdAt: new Date('2026-11-30T22:00:00Z') };
+const score = monthlyLeagueEffort({ monthStart: '2026-12-01', through: at('2027-01-04'), practices: new Map(), practiceAttempts: [],
+    puzzleAttempts: Array.from({ length: 60 }, () => ({ createdAt: at('2026-12-01') })),
+    playSessions: [session('2026-11-30'), decMidnight, ...december, session('2027-01-01')],
+});
+assert.deepEqual(score, { points: 172, practiceDays: 10, practiceWeeks: 5 }, 'calendar clipping, distinct practice days and calendar weeks, and weekly puzzle cap');
+const partial = monthlyLeagueEffort({ monthStart: '2026-12-01', through: at('2026-12-01'), practices: new Map(), practiceAttempts: [], puzzleAttempts: [],
+    playSessions: [decMidnight, { ...decMidnight, createdAt: new Date('2026-12-01T22:00:00Z') }],
+});
+assert.deepEqual(partial, { points: 12, practiceDays: 1, practiceWeeks: 1 }, 'a live view excludes later activities');
 
 // ----- Lichess tournaments -----
 const tournaments = loadSource('../src/lib/lichessTournaments.ts');

@@ -45,7 +45,7 @@
     "sharedOpeningPgn": "1. d4 d5 2. c4 e5",
     "sharedOpeningFen": "rnbqkbnr/ppp2ppp/8/3pp3/2PP4/8/PP2PPPP/RNBQKBNR w KQkq - 0 3",
     "descriptions": {
-      "rnbqkbnr/pppppppp/8/8/3P4/8/PPP1PPPP/RNBQKBNR b KQkq - 0 1": "Играйте d5 и преместете пешката от d7 на d5. Променяте централната пешечна структура. Проверете кои диагонали и линии се отварят за фигурите.",
+      "rnbqkbnr/pppppppp/8/8/3P4/8/PPP1PPPP/RNBQKBNR b KQkq - 0 1": "Играйте d5 и преместете пешката от d7 на d5.",
       "rnbqkbnr/ppp1pppp/8/3p4/2PP4/8/PP2PPPP/RNBQKBNR b KQkq - 0 2": "Играйте ...e5 и предложете Контрагамбит Албин. Вместо пасивна защита на d5 оспорвате центъра и подготвяте активно ...d4 след dxe5.",
       "rnbqkbnr/ppp2ppp/8/3pp3/2PP4/2N5/PP2PPPP/R1BQKBNR b KQkq - 1 3": "Вземете пешката на d4 с exd4. Нападате коня на c3 и създавате заплаха, на която противникът трябва да отговори.",
       "rnbqkbnr/ppp2ppp/8/3p4/2PQ4/2N5/PP2PPPP/R1B1KBNR b KQkq - 0 4": "Играйте Nc6, като преместите коня от b8 на c6. Нападате дамата на d4 и създавате заплаха, на която противникът трябва да отговори.",
@@ -143,8 +143,8 @@
       "rnbqkbnr/pppppppp/8/8/8/8/PPPPPPPP/RNBQKBNR w KQkq - 0 1": "Играете с черните. Контрагамбит Албин започва с 1. d4 d5 2. c4 e5. След dxe5 черните често отговарят с ...d4, печелят пространство и създават конкретни тактически заплахи."
     },
     "shortDescriptions": {
-      "rnbqkbnr/pppppppp/8/8/3P4/8/PPP1PPPP/RNBQKBNR b KQkq - 0 1": "Играйте d5 и преместете пешката от d7 на d5. Променяте централната пешечна структура. Проверете кои диагонали и линии се отварят за фигурите.",
-      "rnbqkbnr/ppp1pppp/8/3p4/2PP4/8/PP2PPPP/RNBQKBNR b KQkq - 0 2": "Играйте e5 и преместете пешката от e7 на e5. Променяте централната пешечна структура. Проверете кои диагонали и линии се отварят за фигурите."
+      "rnbqkbnr/pppppppp/8/8/3P4/8/PPP1PPPP/RNBQKBNR b KQkq - 0 1": "Играйте d5 и преместете пешката от d7 на d5.",
+      "rnbqkbnr/ppp1pppp/8/3p4/2PP4/8/PP2PPPP/RNBQKBNR b KQkq - 0 2": "Играйте e5 и преместете пешката от e7 на e5."
     }
   },
   "isTrial": false,

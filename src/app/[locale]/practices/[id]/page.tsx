@@ -5,7 +5,8 @@ import { getDueLineIds } from "@/app/actions/mission";
 import { getPracticeQuestions } from "@/app/actions/practiceQuestions";
 import { auth } from "@/auth";
 import PracticeSession from "@/components/PracticeSession";
-import Link from "next/link";
+import SharedLinkSignIn from "@/components/SharedLinkSignIn";
+import { Link } from "@/i18n/navigation";
 
 import { getTranslations } from "next-intl/server";
 
@@ -42,6 +43,7 @@ export default async function PracticePage({ params, searchParams }: PracticePag
                         ← {t("backToPractices")}
                     </Link>
                 </div>
+                {!session?.user?.id && <div className="mb-6"><SharedLinkSignIn message={t("signInToSave")} /></div>}
                 <PracticeSession practice={practice} initialProgress={progressData} initialAttempts={attempts} dueLineIds={dueLineIds} questions={questions} canEditQuestions={session?.user?.role === "COACH"} />
             </div>
         </main>

@@ -3,7 +3,7 @@ const assert = require('node:assert/strict');
 const { test, afterEach } = require('node:test');
 const { JSDOM } = require('jsdom');
 const dom = new JSDOM('<html><body></body></html>', { url: 'http://localhost/bg/admin/clubs' });
-for (const key of ['window', 'self', 'document', 'navigator', 'HTMLElement', 'Node', 'Event']) Object.defineProperty(globalThis, key, { configurable: true, value: dom.window[key] });
+for (const key of ['window', 'self', 'document', 'navigator', 'HTMLElement', 'Node', 'Event', 'FormData']) Object.defineProperty(globalThis, key, { configurable: true, value: dom.window[key] });
 globalThis.IS_REACT_ACT_ENVIRONMENT = true;
 const React = require('react');
 const { render, screen, fireEvent, cleanup, waitFor, within } = require('@testing-library/react');
@@ -13,6 +13,73 @@ const messages = Object.fromEntries(['en', 'bg'].map(locale => [locale, require(
 afterEach(cleanup);
 const clubs = [{ id: 'A', name: 'Club A', joinCode: 'AAAAAAAA', studentCount: 1, coaches: [] }, { id: 'B', name: 'Club B', joinCode: 'BBBBBBBB', studentCount: 0, coaches: [] }];
 const localized = (child, locale) => React.createElement(NextIntlClientProvider, { locale, messages: messages[locale], timeZone: 'Europe/Sofia' }, child);
+
+test('admin club search and ordering leave the full list available for account filters', () => {
+    const load = sourceLoader({ '@/app/actions/clubs': {}, 'next-auth/react': { useSession: () => ({}) }, 'next/navigation': { useRouter: () => ({}) } });
+    const Admin = load('src/components/ClubAdmin.tsx').default;
+    const labels = messages.bg.Clubs;
+    render(localized(React.createElement(Admin, { overview: {
+        query: '', role: '', club: '', sort: 'coaches-first', clubs, users: [],
+    } }), 'bg'));
+    const clubSection = screen.getByRole('heading', { name: labels.clubsTitle }).closest('section');
+    const options = within(clubSection);
+    const sort = options.getByRole('combobox', { name: labels.sortClubs });
+    const search = options.getByRole('searchbox', { name: labels.searchClubs });
+    const names = () => options.getAllByRole('listitem').map(row => row.querySelector('p').firstChild.textContent);
+
+    fireEvent.change(sort, { target: { value: 'name-desc' } });
+    assert.deepEqual(names(), ['Club B', 'Club A']);
+    fireEvent.change(sort, { target: { value: 'students-desc' } });
+    assert.deepEqual(names(), ['Club A', 'Club B']);
+    fireEvent.change(search, { target: { value: ' bbbb ' } });
+    assert.deepEqual(names(), ['Club B']);
+
+    const clubFilter = screen.getByRole('combobox', { name: labels.filterByClub });
+    assert(within(clubFilter).getByRole('option', { name: 'Club A' }));
+    fireEvent.change(search, { target: { value: 'missing club' } });
+    assert(options.getByText(labels.noMatchingClubs));
+});
+
+test('admin account filters reach the database together before the result limit', async () => {
+    const queries = [];
+    const load = sourceLoader({
+        '@/lib/db': { prisma: {
+            club: { findMany: async () => clubs.map(club => ({ ...club, memberships: [], _count: { memberships: club.studentCount } })) },
+            user: { findMany: async query => { queries.push(query); return []; } },
+        } },
+        '@/lib/clubAccess': { requireSiteAdmin: async () => {}, getViewer: async () => ({}), isSiteAdmin: () => true },
+        'next-intl/server': { getTranslations: async () => key => messages.en.Clubs[key] },
+        'next-auth/react': { useSession: () => ({}) },
+        'next/navigation': { useRouter: () => ({}) },
+        'next/cache': { revalidatePath() {} },
+    });
+    const page = load('src/app/[locale]/admin/clubs/page.tsx').default;
+    const show = async params => localized(await page({ searchParams: Promise.resolve(params) }), 'en');
+    const { rerender } = render(await show({}));
+    const labels = messages.en.Clubs;
+    const search = screen.getByRole('searchbox', { name: labels.search });
+    fireEvent.change(search, { target: { value: ' Alex ' } });
+    fireEvent.change(screen.getByRole('combobox', { name: labels.filterByRole }), { target: { value: 'STUDENT' } });
+    fireEvent.change(screen.getByRole('combobox', { name: labels.filterByClub }), { target: { value: 'B' } });
+    fireEvent.change(screen.getByRole('combobox', { name: labels.sortAccounts }), { target: { value: 'name-desc' } });
+    assert.equal(search.form.method, 'get');
+
+    const params = Object.fromEntries(new FormData(search.form));
+    rerender(await show(params));
+    assert.deepEqual(queries[1].where, {
+        OR: [{ name: { contains: 'Alex', mode: 'insensitive' } }, { lichessId: { contains: 'alex' } }],
+        role: 'STUDENT',
+        memberships: { some: { clubId: 'B' } },
+    });
+    assert.deepEqual(queries[1].orderBy, [{ name: { sort: 'desc', nulls: 'last' } }, { id: 'asc' }]);
+    assert.equal(queries[1].take, 100);
+    await show({ club: 'none' });
+    assert.deepEqual(queries[2].where, { memberships: { none: {} } });
+    await show({ role: ['STUDENT', 'COACH'], club: 'unknown', sort: 'invalid' });
+    assert.deepEqual(queries[3].where, {});
+    assert.deepEqual(queries[3].orderBy[0], { role: 'desc' });
+});
+
 for (const locale of ['en', 'bg']) {
     test(`${locale}: admin adds a second club with checkboxes without removing the first`, async () => {
         const writes = [];

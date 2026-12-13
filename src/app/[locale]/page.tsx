@@ -4,6 +4,7 @@ import { useTranslations } from 'next-intl';
 import { signIn, useSession } from 'next-auth/react';
 import { useRouter, useParams } from 'next/navigation';
 import { useEffect } from 'react';
+import { Link } from '@/i18n/navigation';
 
 export default function Home() {
   const t = useTranslations('HomePage');
@@ -36,19 +37,15 @@ export default function Home() {
   const secondPart = titleWords.length <= 2 ? '' : titleWords.slice(2).join(' ');
 
   return (
-    <main className="flex min-h-screen flex-col items-center justify-center relative overflow-hidden bg-white dark:bg-gray-900">
+    <main className="relative flex min-h-[calc(100svh-4rem)] flex-col items-center justify-center overflow-hidden bg-white px-4 py-10 sm:px-6 sm:py-16 dark:bg-gray-900">
       {/* Background Decorative Elements */}
       <div className="absolute top-0 left-0 w-full h-full overflow-hidden z-0 pointer-events-none">
         <div className="absolute -top-[10%] -left-[10%] w-[40%] h-[40%] bg-blue-100 dark:bg-blue-900/20 rounded-full blur-3xl opacity-50 animate-pulse"></div>
         <div className="absolute -bottom-[10%] -right-[10%] w-[40%] h-[40%] bg-indigo-100 dark:bg-indigo-900/20 rounded-full blur-3xl opacity-50 animate-pulse" style={{ animationDelay: '2s' }}></div>
       </div>
 
-      <div className="relative z-10 text-center px-6 max-w-4xl mx-auto">
-        {/* <div className="inline-block mb-4 px-4 py-1.5 rounded-full bg-blue-50 dark:bg-blue-900/30 text-blue-600 dark:text-blue-400 text-sm font-semibold tracking-wide uppercase">
-          New: Master Openings with AI
-        </div> */}
-
-        <h1 className="text-6xl md:text-7xl font-black mb-8 tracking-tight leading-tight">
+      <div className="relative z-10 w-full max-w-4xl text-center">
+        <h1 className="mb-5 text-balance wrap-break-word text-[clamp(2rem,10vw,3.75rem)] leading-tight font-black tracking-tight sm:mb-8 md:text-7xl">
           <span className="block text-gray-900 dark:text-white">
             {firstPart}
           </span>
@@ -59,44 +56,25 @@ export default function Home() {
           )}
         </h1>
 
-        <p className="text-xl md:text-2xl text-gray-600 dark:text-gray-400 mb-12 leading-relaxed max-w-2xl mx-auto">
+        <p className="mx-auto mb-7 max-w-2xl text-pretty text-base leading-relaxed text-gray-600 sm:mb-10 sm:text-xl md:text-2xl dark:text-gray-400">
           {t('subtitle')}
         </p>
 
-        <div className="flex flex-col sm:flex-row gap-4 justify-center items-center">
+        <div className="mx-auto flex max-w-xs flex-col justify-center gap-3 sm:max-w-none sm:flex-row">
+          <Link
+            href="/fun/visual-quiz"
+            className="inline-flex min-h-12 items-center justify-center rounded-xl bg-blue-600 px-6 py-3 text-lg font-bold text-white shadow-sm hover:bg-blue-700"
+          >
+            {t('tryPuzzle')}
+          </Link>
           <button
+            type="button"
             onClick={() => signIn('lichess', { callbackUrl: `/${locale}/dashboard` })}
-            className="group relative px-8 py-4 bg-blue-600 text-white rounded-2xl font-bold text-xl hover:bg-blue-700 transition-all duration-300 shadow-xl hover:shadow-blue-500/25 flex items-center justify-center overflow-hidden"
+            className="inline-flex min-h-12 items-center justify-center rounded-xl border border-gray-300 bg-white px-6 py-3 text-lg font-semibold text-gray-900 hover:bg-gray-50 dark:border-gray-600 dark:bg-gray-800 dark:text-white dark:hover:bg-gray-700"
           >
-            <div className="absolute inset-0 w-3 bg-white/20 -skew-x-12 translate-x-[-100%] group-hover:translate-x-[1000%] transition-transform duration-1000 ease-in-out"></div>
-            <span className="relative z-10">{t('login')}</span>
-            <svg
-              className="ml-2 w-5 h-5 group-hover:translate-x-1 transition-transform"
-              fill="none"
-              viewBox="0 0 24 24"
-              stroke="currentColor"
-            >
-              <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M13 7l5 5m0 0l-5 5m5-5H6" />
-            </svg>
+            {t('login')}
           </button>
-
-          {/* <button
-            className="px-8 py-4 bg-transparent text-gray-700 dark:text-gray-300 rounded-2xl font-bold text-xl hover:bg-gray-100 dark:hover:bg-gray-800 transition-all duration-300 flex items-center justify-center border-2 border-gray-200 dark:border-gray-700"
-          >
-            Explore Features
-          </button> */}
         </div>
-
-        {/* <div className="mt-20 flex justify-center items-center space-x-12 opacity-50 grayscale hover:grayscale-0 transition-all duration-500">
-          <div className="flex items-center space-x-2">
-            <div className="w-8 h-8 rounded bg-gray-400"></div>
-            <span className="font-bold text-gray-500">Trusted by Coaches</span>
-          </div>
-          <div className="flex items-center space-x-2">
-            <div className="w-8 h-8 rounded bg-gray-400"></div>
-            <span className="font-bold text-gray-500">10k+ Puzzles</span>
-          </div>
-        </div> */}
       </div>
     </main>
   );

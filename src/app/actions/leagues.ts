@@ -6,10 +6,11 @@ import { currentLeagueGroups, type LeagueGroup } from "@/lib/leagueService";
 import type { LeagueTierName } from "@/lib/leagues";
 
 export interface LeagueView {
-    monday: string;
-    sunday: string;
+    monthStart: string;
+    monthEnd: string;
     myTier: LeagueTierName;
-    myGroup: LeagueGroup | null; // null when the child has not been active recently
+    weeklyBadge: LeagueTierName | null;
+    myGroup: LeagueGroup | null;
     // Every group of the club, for its coaches only.
     allGroups: LeagueGroup[] | null;
 }
@@ -18,12 +19,13 @@ export async function getLeagueView(): Promise<LeagueView | null> {
     const session = await auth();
     if (!session?.user?.id) return null;
     try {
-        const { monday, sunday, groups } = await currentLeagueGroups(session.user.clubId ?? null);
-        const membership = await prisma.leagueMembership.findUnique({ where: { userId: session.user.id } });
+        const { monthStart, monthEnd, groups } = await currentLeagueGroups(session.user.clubId ?? null);
+        const membership = await prisma.leagueMembership.findUnique({ where: { userId: session.user.id }, select: { tier: true, monthlyTier: true } });
         return {
-            monday,
-            sunday,
-            myTier: (membership?.tier ?? "WOOD") as LeagueTierName,
+            monthStart,
+            monthEnd,
+            myTier: membership?.monthlyTier ?? "WOOD",
+            weeklyBadge: membership && membership.tier !== "WOOD" ? membership.tier : null,
             myGroup: groups.find(group => group.rows.some(row => row.id === session.user!.id)) ?? null,
             allGroups: session.user.role === "COACH" ? groups : null,
         };

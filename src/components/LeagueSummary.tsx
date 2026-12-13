@@ -4,10 +4,10 @@ import { useEffect, useState } from "react";
 import { useTranslations } from "next-intl";
 import { Link } from "@/i18n/navigation";
 import { getLeagueView, type LeagueView } from "@/app/actions/leagues";
-import { LEAGUE_TIERS, PROMOTE } from "@/lib/leagues";
+import { LEAGUE_TIERS, MIN_PRACTICE_DAYS, MIN_PRACTICE_WEEKS } from "@/lib/leagues";
 import { TIER_ICON } from "@/components/LeagueBoard";
 
-const seenKey = (userId: string) => `chess-study:league-tier:${userId}`;
+const seenKey = (userId: string) => `chess-study:monthly-league-tier:${userId}`;
 
 function readSeenTier(userId: string) {
     try {
@@ -33,7 +33,7 @@ export default function LeagueSummary({ userId }: { userId: string }) {
 
     useEffect(() => {
         getLeagueView().then(result => {
-            if (!result) return;
+            if (!result || result.allGroups) return;
             const seen = readSeenTier(userId);
             if (seen && LEAGUE_TIERS.indexOf(result.myTier) > LEAGUE_TIERS.indexOf(seen as (typeof LEAGUE_TIERS)[number])) setMovedUp(true);
             else writeSeenTier(userId, result.myTier);
@@ -54,10 +54,12 @@ export default function LeagueSummary({ userId }: { userId: string }) {
                 </div>
             )}
             <Link href="/leaderboard?tab=leagues" className="flex flex-wrap items-center justify-between gap-2 rounded-lg bg-white dark:bg-gray-800 shadow px-4 py-3 hover:shadow-md transition">
-                <span className="font-medium text-gray-900 dark:text-white">{TIER_ICON[view.myTier]} {t("yourLeague", { tier: tierName })}</span>
+                <span className="font-medium text-gray-900 dark:text-white">{TIER_ICON[view.myTier]} {t("monthlyTitle")} · {tierName}</span>
                 <span className="text-sm text-gray-600 dark:text-gray-300">
-                    {me ? t("yourPlace", { rank: me.rank, promote: PROMOTE }) : t("joinByPlaying")} <span className="text-blue-600 dark:text-blue-400">→</span>
+                    {me ? t("yourPlace", { rank: me.rank }) : t("joinByPlaying")} <span className="text-blue-600 dark:text-blue-400">→</span>
                 </span>
+                {me && <span className="basis-full text-sm text-gray-600 dark:text-gray-300">{t("practiceProgress", { days: me.practiceDays, weeks: me.practiceWeeks, dayGoal: MIN_PRACTICE_DAYS, weekGoal: MIN_PRACTICE_WEEKS })}</span>}
+                {view.weeklyBadge && <span className="basis-full text-sm text-amber-900 dark:text-amber-200">{TIER_ICON[view.weeklyBadge]} {t("weeklyBadge", { tier: t(`tier_${view.weeklyBadge}`) })}</span>}
             </Link>
         </div>
     );

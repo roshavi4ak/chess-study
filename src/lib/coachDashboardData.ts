@@ -64,7 +64,8 @@ export function dashboardActivityQuery(filters: DashboardFilters, studentIds: st
                 WHEN 'MINIGAME' THEN CASE split_part(a.key, ':', 1)
                     WHEN 'defense' THEN 'defense' WHEN 'endgame' THEN 'endgame' WHEN 'freeplay' THEN 'freeplay' ELSE 'minigame' END
                 WHEN 'SOLO_CHESS' THEN 'solo' WHEN 'BOT_GAME' THEN 'bot'
-                WHEN 'LEVEL_PRACTICE' THEN 'levelPractice' WHEN 'LEVEL_TEST' THEN 'levelTest' ELSE lower(a.kind::text) END,
+                WHEN 'LEVEL_PRACTICE' THEN 'levelPractice' WHEN 'LEVEL_TEST' THEN 'levelTest'
+                WHEN 'VISUAL_QUIZ' THEN 'visualQuiz' ELSE lower(a.kind::text) END,
                 a."userId", CASE WHEN a.key LIKE 'freeplay:%' THEN NULL ELSE NULLIF(a.key, '') END,
                 CASE WHEN t."clubId" = ${clubId} THEN t.name END, NULL, a.score,
                 CASE

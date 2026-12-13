@@ -246,6 +246,30 @@ test('assigned quiz keeps its difficulty, explains each answer and submits the c
     }
 });
 
+test('guests play eight calibrated questions and get a different round on replay', () => {
+    boundaries['react-chessboard'] = { Chessboard: ({ options }) => React.createElement('div', { 'data-testid': 'board', 'data-position': options.position }) };
+    const previousAnimationFrame = globalThis.requestAnimationFrame;
+    globalThis.requestAnimationFrame = callback => callback();
+    try {
+        const VisualQuiz = loadSource('../src/components/VisualQuiz.tsx').default;
+        const { guestQuizRounds } = loadSource('../src/lib/visualQuizBank.ts');
+        const guestRounds = guestQuizRounds();
+        render(React.createElement(NextIntlClientProvider, { locale: 'en', messages: messages.en }, React.createElement(VisualQuiz, { guestRounds })));
+        fireEvent.change(screen.getByRole('combobox'), { target: { value: 'very-hard' } });
+        const [first, second] = guestRounds['very-hard'];
+        for (const [index, question] of first.entries()) {
+            assert.equal(screen.getByTestId('board').getAttribute('data-position'), question.fen);
+            fireEvent.click(screen.getByRole('button', { name: question.choices[question.correct][0] }));
+            fireEvent.click(screen.getByRole('button', { name: index === 7 ? 'Finish quiz' : 'Next question' }));
+        }
+        assert.ok(screen.getByRole('heading', { name: '8 of 8 correct' }));
+        fireEvent.click(screen.getByRole('button', { name: 'New round' }));
+        assert.equal(screen.getByTestId('board').getAttribute('data-position'), second[0].fen);
+    } finally {
+        globalThis.requestAnimationFrame = previousAnimationFrame;
+    }
+});
+
 test('quiz submission computes the score server-side and retries with the same record id', async () => {
     let userId = 'student';
     const records = new Map();

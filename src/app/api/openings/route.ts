@@ -7,7 +7,7 @@ export async function GET() {
         
         const openings = await prisma.opening.findMany({
             orderBy: { createdAt: "desc" },
-            include: { creator: true }
+            select: { id: true, name: true, description: true, createdBy: true, creator: { select: { name: true } } }
         });
         
         console.log(`[API] Successfully fetched ${openings.length} openings`);

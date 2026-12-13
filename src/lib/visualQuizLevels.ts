@@ -9,6 +9,11 @@ export const MIXED_QUIZ_TAG = "quiz:custom";
 export const DEFAULT_QUIZ_LENGTH = 8;
 export const MAX_QUIZ_SECTIONS = VISUAL_QUIZ_LEVELS.length * (VISUAL_QUIZ_TOPICS.length + 1);
 
+export const QUIZ_ROUND_TOPICS = [
+    ["boardVision"], ["bestMove"], ["threat"], ["trades"], ["pawnStructure"], ["endgames"],
+    ["plan", "evaluation"], ["openings", "rules", "sacrifice"],
+] as const satisfies readonly (readonly VisualQuizTopic[])[];
+
 export type QuizSection = { level: VisualQuizLevel; topic: VisualQuizTopic | ""; count: number };
 export type QuizMix = { revision: string; sections: QuizSection[] };
 

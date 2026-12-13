@@ -12,6 +12,10 @@ const game5 = require("../src/data/logical-chess/ruger-gebhard.json");
 const game6 = require("../src/data/logical-chess/zeissl-walthoffen.json");
 const game7 = require("../src/data/logical-chess/spielmann-wahle.json");
 const game8 = require("../src/data/logical-chess/przepiorka-prokes.json");
+const game9 = require("../src/data/logical-chess/znosko-borovsky-mackenzie.json");
+const game10 = require("../src/data/logical-chess/tarrasch-eckart.json");
+const game11 = require("../src/data/logical-chess/flohr-pitschak.json");
+const game12 = require("../src/data/logical-chess/pitschak-flohr.json");
 const messages = require("../messages/bg.json");
 
 const { window } = new JSDOM("<!doctype html><html><body></body></html>", { url: "http://localhost/bg/watch" });
@@ -49,6 +53,10 @@ test("the imported games retain every commentary passage and their variation arr
         [game6, 34, 53, "Qxh2+", "0-1"],
         [game7, 33, 56, "Qf4", "1-0"],
         [game8, 47, 68, "Bh6+", "1-0"],
+        [game9, 59, 84, "Qxe7", "1-0"],
+        [game10, 33, 45, "Ng6", "1-0"],
+        [game11, 34, 71, "Qxh4", "0-1"],
+        [game12, 38, 58, "Ne3", "0-1"],
     ]) {
         const english = buildAnnotatedGame(source, "en");
         const bulgarian = buildAnnotatedGame(source, "bg");

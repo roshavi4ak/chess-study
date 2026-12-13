@@ -1,178 +1,162 @@
 "use client";
 
-import Link from "next/link";
-import { useTranslations } from "next-intl";
+import { useLocale, useTranslations } from "next-intl";
 import { useSession, signIn, signOut } from "next-auth/react";
-import { Menu, X, LogOut } from "lucide-react";
-import { useState, useSyncExternalStore } from "react";
-import { useParams } from "next/navigation";
+import { ChevronDown, LogOut, Menu, X } from "lucide-react";
+import { useCallback, useEffect, useId, useRef, useState, type KeyboardEvent } from "react";
+import { Link, usePathname } from "@/i18n/navigation";
+import { cn } from "@/lib/utils";
 import LanguageSwitcher from "./LanguageSwitcher";
 import ClubSwitcher from "./ClubSwitcher";
 
-const subscribeNoop = () => () => {};
+const groups = [
+    { label: "train", links: [{ href: "/puzzles", label: "puzzles" }, { href: "/openings", label: "openings" }] },
+    { label: "playGroup", links: [{ href: "/play", label: "playChess" }, { href: "/fun", label: "fun" }] },
+    { label: "progress", links: [{ href: "/leaderboard", label: "leaderboard" }, { href: "/cards", label: "cards" }] },
+] as const;
+
+const controlClass = "flex min-h-11 items-center gap-1.5 rounded-lg px-3 text-sm font-medium focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-blue-500";
+const inactiveClass = "text-gray-700 hover:bg-gray-100 hover:text-gray-950 dark:text-gray-300 dark:hover:bg-gray-800 dark:hover:text-white";
+const activeClass = "bg-blue-50 text-blue-800 dark:bg-blue-950 dark:text-blue-200";
 
 export default function Navbar() {
     const t = useTranslations("Navigation");
+    const locale = useLocale();
+    const pathname = usePathname();
     const { data: session } = useSession();
-    const [isOpen, setIsOpen] = useState(false);
-    // False during server rendering and hydration, true afterwards: the session-dependent menu renders only in the browser.
-    const mounted = useSyncExternalStore(subscribeNoop, () => true, () => false);
-    const params = useParams();
-    const locale = params?.locale as string || "bg";
+    const [mobileOpen, setMobileOpen] = useState(false);
+    const [openGroup, setOpenGroup] = useState<(typeof groups)[number]["label"] | null>(null);
+    const menuId = useId();
+    const nav = useRef<HTMLElement>(null);
+    const mobileToggle = useRef<HTMLButtonElement>(null);
+    const groupToggle = useRef<HTMLButtonElement>(null);
 
-    if (!mounted) return null;
+    const closeMenus = useCallback(() => {
+        setMobileOpen(false);
+        setOpenGroup(null);
+    }, []);
 
-    const toggleMenu = () => setIsOpen(!isOpen);
+    useEffect(() => {
+        if (!mobileOpen && !openGroup) return;
+        const dismissOutside = (event: PointerEvent) => {
+            if (event.target instanceof Node && !nav.current?.contains(event.target)) closeMenus();
+        };
+        document.addEventListener("pointerdown", dismissOutside);
+        return () => document.removeEventListener("pointerdown", dismissOutside);
+    }, [closeMenus, mobileOpen, openGroup]);
+
+    const handleEscape = (event: KeyboardEvent<HTMLElement>) => {
+        if (event.key !== "Escape") return;
+        if (openGroup && groupToggle.current?.getClientRects().length) {
+            event.preventDefault();
+            groupToggle.current.focus();
+            setOpenGroup(null);
+        } else if (mobileOpen && mobileToggle.current?.getClientRects().length) {
+            event.preventDefault();
+            closeMenus();
+            mobileToggle.current.focus();
+        }
+    };
+
+    const inSection = (href: string) => pathname === href || pathname.startsWith(`${href}/`);
+
+    const navLink = (href: string, label: string, section = href) => (
+        <Link
+            href={href}
+            className={cn(controlClass, inSection(section) ? activeClass : inactiveClass)}
+            aria-current={pathname === href ? "page" : undefined}
+            onNavigate={closeMenus}
+        >
+            {label}
+        </Link>
+    );
 
     return (
-        <nav className="bg-white shadow-md dark:bg-gray-900">
-            <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
-                <div className="flex justify-between h-16">
-                    <div className="flex">
-                        <div className="flex-shrink-0 flex items-center">
-                            <Link href="/" locale={locale} className="text-xl font-bold text-blue-600 dark:text-blue-400">
-                                ChessStudy
-                            </Link>
-                        </div>
-                        <div className="hidden lg:ml-6 lg:flex lg:space-x-6 xl:space-x-8">
-                            <Link href="/dashboard" locale={locale} className="text-gray-900 dark:text-white inline-flex items-center px-1 pt-1 border-b-2 border-transparent hover:border-blue-500">
-                                {t("home")}
-                            </Link>
-                            {session && (
-                                <Link href="/puzzles" locale={locale} className="text-gray-500 dark:text-gray-300 hover:text-gray-900 inline-flex items-center px-1 pt-1 border-b-2 border-transparent hover:border-blue-500">
-                                    {t("puzzles")}
-                                </Link>
-                            )}
-                            {session && (
-                                <Link href="/openings" locale={locale} className="text-gray-500 dark:text-gray-300 hover:text-gray-900 inline-flex items-center px-1 pt-1 border-b-2 border-transparent hover:border-blue-500">
-                                    {t("openings")}
-                                </Link>
-                            )}
-                            {session && (
-                                <Link href="/play" locale={locale} className="text-gray-500 dark:text-gray-300 hover:text-gray-900 inline-flex items-center px-1 pt-1 border-b-2 border-transparent hover:border-blue-500">
-                                    {t("play")}
-                                </Link>
-                            )}
-                            {session && (
-                                <Link href="/leaderboard" locale={locale} className="text-gray-500 dark:text-gray-300 hover:text-gray-900 inline-flex items-center px-1 pt-1 border-b-2 border-transparent hover:border-blue-500">
-                                    {t("leaderboard")}
-                                </Link>
-                            )}
-                            {session && (
-                                <Link href="/fun" locale={locale} className="text-gray-500 dark:text-gray-300 hover:text-gray-900 inline-flex items-center px-1 pt-1 border-b-2 border-transparent hover:border-blue-500">
-                                    {t("fun")}
-                                </Link>
-                            )}
-                            {session && (
-                                <Link href="/cards" locale={locale} className="text-gray-500 dark:text-gray-300 hover:text-gray-900 inline-flex items-center px-1 pt-1 border-b-2 border-transparent hover:border-blue-500">
-                                    {t("cards")}
-                                </Link>
-                            )}
-                            {session?.user?.role === "COACH" && (
-                                <Link href="/coach/dashboard" locale={locale} className="text-gray-500 dark:text-gray-300 hover:text-gray-900 inline-flex items-center px-1 pt-1 border-b-2 border-transparent hover:border-blue-500">
-                                    {t("coachDashboard")}
-                                </Link>
-                            )}
-                        </div>
-                    </div>
-                    <div className="hidden lg:ml-6 lg:flex lg:items-center space-x-4">
-                        <LanguageSwitcher />
+        <nav ref={nav} aria-label={t("mainNavigation")} onKeyDown={handleEscape} className="bg-white shadow-md dark:bg-gray-900">
+            <div className="mx-auto flex min-h-16 max-w-7xl flex-wrap items-center justify-between gap-x-4 px-4 sm:px-6 lg:flex-nowrap lg:px-8">
+                <Link href="/" onNavigate={closeMenus} className="shrink-0 text-xl font-bold text-blue-600 dark:text-blue-400">
+                    ChessStudy
+                </Link>
+                <button
+                    ref={mobileToggle}
+                    type="button"
+                    aria-label={t("menu")}
+                    aria-controls={menuId}
+                    aria-expanded={mobileOpen}
+                    onClick={() => { setOpenGroup(null); setMobileOpen(open => !open); }}
+                    className={cn(controlClass, inactiveClass, "my-2.5 lg:hidden")}
+                >
+                    {mobileOpen ? <X className="size-5" aria-hidden="true" /> : <Menu className="size-5" aria-hidden="true" />}
+                </button>
+                <div id={menuId} className={cn("min-w-0 basis-full flex-col pb-3 lg:flex lg:flex-1 lg:flex-row lg:items-center lg:justify-between lg:gap-4 lg:pb-0", mobileOpen ? "flex" : "hidden")}>
+                    <ul className="space-y-1 lg:flex lg:items-center lg:gap-1 lg:space-y-0 lg:whitespace-nowrap">
+                        <li>{navLink(session ? "/dashboard" : "/", t("home"))}</li>
+                        {session ? groups.map(({ label, links }) => {
+                            const expanded = openGroup === label;
+                            const active = links.some(({ href }) => inSection(href));
+                            const groupId = `${menuId}-${label}`;
+                            return (
+                                <li key={label} className="relative" onBlur={event => {
+                                    if (expanded && !event.currentTarget.contains(event.relatedTarget)) setOpenGroup(null);
+                                }}>
+                                    <button
+                                        ref={expanded ? groupToggle : undefined}
+                                        type="button"
+                                        aria-expanded={expanded}
+                                        aria-controls={groupId}
+                                        onClick={() => setOpenGroup(expanded ? null : label)}
+                                        className={cn(controlClass, active ? activeClass : inactiveClass, "hidden lg:flex")}
+                                    >
+                                        {t(label)}
+                                        <ChevronDown aria-hidden="true" className={cn("size-4", expanded && "rotate-180")} />
+                                    </button>
+                                    <p className="px-3 pt-2 text-xs font-semibold text-gray-500 lg:hidden dark:text-gray-400">{t(label)}</p>
+                                    <ul
+                                        id={groupId}
+                                        aria-label={t(label)}
+                                        className={cn("ml-3 border-l border-gray-200 pl-2 lg:absolute lg:left-0 lg:top-full lg:z-20 lg:ml-0 lg:mt-1 lg:min-w-44 lg:rounded-xl lg:border lg:bg-white lg:p-1 lg:shadow-lg dark:border-gray-700 lg:dark:bg-gray-900", !expanded && "lg:hidden")}
+                                    >
+                                        {links.map(({ href, label }) => <li key={href}>{navLink(href, t(label))}</li>)}
+                                    </ul>
+                                </li>
+                            );
+                        }) : <li>{navLink("/fun", t("fun"))}</li>}
+                        {session?.user?.role === "COACH" && (
+                            <li>{navLink("/coach/dashboard", t("coachDashboard"), "/coach")}</li>
+                        )}
+                    </ul>
+                    <div className="mt-2 flex min-w-0 items-center gap-2 border-t border-gray-200 px-3 pt-2 lg:mt-0 lg:border-0 lg:px-0 lg:pt-0 dark:border-gray-700">
+                        <label className="shrink-0">
+                            <span className="sr-only">{t("language")}</span>
+                            <LanguageSwitcher />
+                        </label>
                         {session ? (
-                            <div className="flex items-center space-x-4">
-                                <span className="text-sm text-gray-700 dark:text-gray-200">
+                            <>
+                                <span className="min-w-0 max-w-40 truncate text-sm text-gray-700 dark:text-gray-200">
                                     {session.user?.name}
                                 </span>
                                 <button
-                                    onClick={() => signOut()}
-                                    className="p-2 rounded-full text-gray-400 hover:text-gray-500 focus:outline-none"
+                                    type="button"
+                                    aria-label={t("logout")}
+                                    onClick={() => { closeMenus(); void signOut(); }}
+                                    className={cn(controlClass, inactiveClass, "shrink-0")}
                                 >
-                                    <LogOut className="h-6 w-6" />
+                                    <LogOut className="size-5" aria-hidden="true" />
                                 </button>
-                            </div>
+                            </>
                         ) : (
                             <button
-                                onClick={() => signIn("lichess", { callbackUrl: `/${locale}/dashboard` })}
-                                className="bg-blue-600 text-white px-4 py-2 rounded-md text-sm font-medium hover:bg-blue-700"
+                                type="button"
+                                onClick={() => { closeMenus(); void signIn("lichess", { callbackUrl: `/${locale}/dashboard` }); }}
+                                className={cn(controlClass, "bg-blue-600 text-white hover:bg-blue-700")}
                             >
                                 {t("login")}
                             </button>
                         )}
                     </div>
-                    <div className="-mr-2 flex items-center lg:hidden">
-                        <button
-                            onClick={toggleMenu}
-                            className="inline-flex items-center justify-center p-2 rounded-md text-gray-400 hover:text-gray-500 hover:bg-gray-100 focus:outline-none"
-                        >
-                            {isOpen ? <X className="h-6 w-6" /> : <Menu className="h-6 w-6" />}
-                        </button>
-                    </div>
                 </div>
             </div>
-
             <ClubSwitcher />
-
-            {/* Mobile menu */}
-            {isOpen && (
-                <div className="lg:hidden">
-                    <div className="pt-2 pb-3 space-y-1">
-                        <Link href="/dashboard" locale={locale} className="block pl-3 pr-4 py-2 border-l-4 border-blue-500 text-base font-medium text-blue-700 bg-blue-50">
-                            {t("home")}
-                        </Link>
-                        {session && (
-                            <Link href="/puzzles" locale={locale} className="block pl-3 pr-4 py-2 border-l-4 border-transparent text-base font-medium text-gray-600 hover:bg-gray-50 hover:border-gray-300 hover:text-gray-800">
-                                {t("puzzles")}
-                            </Link>
-                        )}
-                        {session && (
-                            <Link href="/openings" locale={locale} className="block pl-3 pr-4 py-2 border-l-4 border-transparent text-base font-medium text-gray-600 hover:bg-gray-50 hover:border-gray-300 hover:text-gray-800">
-                                {t("openings")}
-                            </Link>
-                        )}
-                        {session && (
-                            <Link href="/play" locale={locale} className="block pl-3 pr-4 py-2 border-l-4 border-transparent text-base font-medium text-gray-600 hover:bg-gray-50 hover:border-gray-300 hover:text-gray-800">
-                                {t("play")}
-                            </Link>
-                        )}
-                        {session && (
-                            <Link href="/leaderboard" locale={locale} className="block pl-3 pr-4 py-2 border-l-4 border-transparent text-base font-medium text-gray-600 hover:bg-gray-50 hover:border-gray-300 hover:text-gray-800">
-                                {t("leaderboard")}
-                            </Link>
-                        )}
-                        {session && (
-                            <Link href="/fun" locale={locale} className="block pl-3 pr-4 py-2 border-l-4 border-transparent text-base font-medium text-gray-600 hover:bg-gray-50 hover:border-gray-300 hover:text-gray-800">
-                                {t("fun")}
-                            </Link>
-                        )}
-                        {session && (
-                            <Link href="/cards" locale={locale} className="block pl-3 pr-4 py-2 border-l-4 border-transparent text-base font-medium text-gray-600 hover:bg-gray-50 hover:border-gray-300 hover:text-gray-800">
-                                {t("cards")}
-                            </Link>
-                        )}
-                        {session?.user?.role === "COACH" && (
-                            <Link href="/coach/dashboard" locale={locale} className="block pl-3 pr-4 py-2 border-l-4 border-transparent text-base font-medium text-gray-600 hover:bg-gray-50 hover:border-gray-300 hover:text-gray-800">
-                                {t("coachDashboard")}
-                            </Link>
-                        )}
-                    </div>
-                    <div className="pt-4 pb-4 border-t border-gray-200">
-                        <div className="flex items-center px-4">
-                            <LanguageSwitcher />
-                            {session ? (
-                                <div className="ml-3">
-                                    <div className="text-base font-medium text-gray-800">{session.user?.name}</div>
-                                    <button onClick={() => signOut()} className="mt-2 text-sm text-red-600">
-                                        {t("logout")}
-                                    </button>
-                                </div>
-                            ) : (
-                                <button onClick={() => signIn("lichess", { callbackUrl: `/${locale}/dashboard` })} className="ml-3 text-blue-600 font-medium">
-                                    {t("login")}
-                                </button>
-                            )}
-                        </div>
-                    </div>
-                </div>
-            )}
         </nav>
     );
 }

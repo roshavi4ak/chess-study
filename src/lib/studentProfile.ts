@@ -109,8 +109,10 @@ export interface StudentProfile {
         image: string | null;
         lichessId: string | null;
         startLevel: string | null;
+        chessnutEnabled: boolean;
         ratings: { puzzle: number | null; bullet: number | null; blitz: number | null; rapid: number | null; classical: number | null };
         league: string;
+        weeklyLeagueBadge: string | null;
     };
     today: string;
     summary: StudentSummary;
@@ -173,6 +175,7 @@ export async function loadStudentProfile(studentId: string, clubId: string, game
         where: { id: studentId, ...clubStudentsWhere(clubId) },
         select: {
             id: true, name: true, image: true, lichessId: true, startLevel: true,
+            memberships: { where: { clubId }, select: { chessnutEnabled: true } },
             ratingPuzzle: true, ratingBullet: true, ratingBlitz: true, ratingRapid: true, ratingClassical: true,
         },
     });
@@ -214,7 +217,7 @@ export async function loadStudentProfile(studentId: string, clubId: string, game
             include: { practice: { select: { name: true } }, coach: { select: { name: true } } },
             orderBy: [{ dueOn: "desc" }, { createdAt: "desc" }],
         }).catch(() => []),
-        prisma.leagueMembership.findUnique({ where: { userId: studentId }, select: { tier: true } }).catch(() => null),
+        prisma.leagueMembership.findUnique({ where: { userId: studentId }, select: { tier: true, monthlyTier: true } }).catch(() => null),
         loadLevel(studentId),
     ]);
 
@@ -393,8 +396,10 @@ export async function loadStudentProfile(studentId: string, clubId: string, game
             image: user.image,
             lichessId: user.lichessId,
             startLevel: user.startLevel,
+            chessnutEnabled: user.memberships[0]?.chessnutEnabled ?? false,
             ratings: { puzzle: user.ratingPuzzle, bullet: user.ratingBullet, blitz: user.ratingBlitz, rapid: user.ratingRapid, classical: user.ratingClassical },
-            league: league?.tier ?? "WOOD",
+            league: league?.monthlyTier ?? "WOOD",
+            weeklyLeagueBadge: league && league.tier !== "WOOD" ? league.tier : null,
         },
         today,
         summary,

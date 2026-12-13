@@ -15,6 +15,7 @@ export const activityResults = {
     lichess: ["started", "win", "loss", "draw", "aborted", "COMPLETED"],
     levelPractice: ["viewed", "studied", "started", "COMPLETED"],
     levelTest: ["started", "passed", "failed"],
+    visualQuiz: ["COMPLETED"],
     race: ["viewed", "joined", "started", "COMPLETED", "win", "loss"],
     duel: ["joined", "started", "COMPLETED", "win", "loss"],
     contest: ["viewed", "joined", "started", "COMPLETED"],

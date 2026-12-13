@@ -4,6 +4,7 @@ const path = require('node:path');
 const crypto = require('node:crypto');
 const assert = require('node:assert/strict');
 const { Chess } = require('chess.js');
+const { descriptionWithFirstMove } = require('./bulgarian-first-move.cjs');
 
 const root = path.resolve(__dirname, '..');
 const directory = path.join(root, 'openings', 'bulgarian');
@@ -169,8 +170,10 @@ function validate(slug) {
   });
   const counts = { nodes: nodes.length, lines: leaves.length, notes: nodes.filter(node => node.notes).length };
   console.log(`${slug}: validated ${counts.lines} lines, ${counts.nodes} nodes, ${counts.notes} Bulgarian notes`);
-  return { slug, aliases: aliases[slug], name: translation.name, description: translation.description,
-    playerColor: opening.playerSide === 'w' ? 'WHITE' : 'BLACK', localization: source.localization, counts, tree };
+  const playerColor = opening.playerSide === 'w' ? 'WHITE' : 'BLACK';
+  return { slug, aliases: aliases[slug], name: translation.name,
+    description: descriptionWithFirstMove(translation.description, playerColor, tree),
+    playerColor, localization: source.localization, counts, tree };
 }
 
 module.exports = { assertBulgarian, extractLiteral, readJson, writeJson };

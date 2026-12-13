@@ -74,16 +74,35 @@ export const { handlers, auth, signIn, signOut } = NextAuth({
     trustHost: true, // Critical for production with proxy/hosting environment
     basePath: '/api/auth',
     debug: true,
+    events: {
+        // Auth.js links accounts once. Repeat sign-ins can issue a new token.
+        async signIn({ user, account }) {
+            if (!user.id || account?.provider !== "lichess" || !account.access_token) return;
+            await prisma.account.updateMany({
+                where: {
+                    userId: user.id,
+                    provider: account.provider,
+                    providerAccountId: account.providerAccountId,
+                },
+                data: {
+                    access_token: account.access_token,
+                    expires_at: account.expires_at ?? null,
+                    scope: account.scope ?? null,
+                },
+            });
+        },
+    },
     callbacks: {
         async session({ session, user }) {
             if (session.user && user) {
                 session.user.role = user.role || "STUDENT";
                 const memberships = await prisma.clubMembership.findMany({
-                    where: { userId: user.id }, select: { club: { select: { id: true, name: true } } },
+                    where: { userId: user.id }, select: { chessnutEnabled: true, club: { select: { id: true, name: true } } },
                     orderBy: { club: { name: "asc" } },
                 });
                 session.user.clubs = memberships.map(membership => membership.club);
                 session.user.clubId = activeClubId(user.clubId, session.user.clubs);
+                session.user.chessnutEnabled = memberships.some(m => m.club.id === session.user.clubId && m.chessnutEnabled);
                 session.user.lichessId = user.lichessId || null;
                 session.user.ratingPuzzle = user.ratingPuzzle || null;
                 session.user.isNameSet = user.isNameSet || false;

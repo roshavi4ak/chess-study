@@ -4,6 +4,7 @@ const path = require('node:path');
 const assert = require('node:assert/strict');
 const crypto = require('node:crypto');
 const { Chess } = require('chess.js');
+const { descriptionWithFirstMove } = require('./bulgarian-first-move.cjs');
 const { extractLiteral, assertBulgarian, writeJson } = require('./prepare-bulgarian-openings.cjs');
 const root = path.resolve(__dirname, '..');
 const directory = path.join(root, 'openings/bulgarian/next20');
@@ -146,7 +147,16 @@ for (const item of catalog) {
   }
   assertBulgarian(notes.description, `${item.slug}: course description`);
   const counts = { lines: leaves.length, nodes: all.length, notes: all.filter(node => node.notes).length };
-  practices.push({ slug: item.slug, name: notes.name, description: notes.description, playerColor: source.playerSide === 'w' ? 'WHITE' : 'BLACK', localization: localized.localization, counts, tree });
+  const playerColor = source.playerSide === 'w' ? 'WHITE' : 'BLACK';
+  practices.push({
+    slug: item.slug,
+    name: notes.name,
+    description: descriptionWithFirstMove(notes.description, playerColor, tree),
+    playerColor,
+    localization: localized.localization,
+    counts,
+    tree,
+  });
   report.push({ slug: item.slug, name: notes.name, playerColor: source.playerSide === 'w' ? 'WHITE' : 'BLACK', sourceLines: source.lines.length, ...counts, removedPrefixes: localized.localization.removedPrefixes, checkmatedStudentEndpoints: leaves.filter(node => { const game = new Chess(node.fen); return game.isCheckmate() && game.turn() === source.playerSide; }).length });
   console.log(`${item.slug}: verified ${counts.lines} lines / ${counts.nodes} nodes / ${counts.notes} Bulgarian notes`);
 }

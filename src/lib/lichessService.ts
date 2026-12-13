@@ -104,7 +104,8 @@ export interface ChallengeResult {
 
 export async function createLichessAIChallenge(
     accessToken: string,
-    level: LichessLevel = 3
+    level: LichessLevel = 3,
+    onUnauthorized?: () => void
 ): Promise<string | null> {
     try {
         const response = await fetch('https://lichess.org/api/challenge/ai', {
@@ -119,6 +120,10 @@ export async function createLichessAIChallenge(
             }),
         });
 
+        if (response.status === 401) {
+            onUnauthorized?.();
+            return null;
+        }
         if (!response.ok) {
             console.error('Failed to create Lichess AI challenge:', response.statusText);
             return null;
@@ -291,7 +296,7 @@ type LichessUserEvent =
 export function streamLichessEvents(
     accessToken: string,
     onEvent: (event: LichessUserEvent) => void,
-    onError: (error: string) => void
+    onError: (error: string, status?: number) => void
 ): () => void {
     const abortController = new AbortController();
 
@@ -306,7 +311,7 @@ export function streamLichessEvents(
             });
 
             if (!response.ok) {
-                onError(`Failed to connect to event stream: ${response.status}`);
+                onError(`Failed to connect to event stream: ${response.status}`, response.status);
                 return;
             }
 

@@ -145,8 +145,8 @@ function moveNote(fen, move, continuations, sourceText = '') {
   if (!motifs.length && actual.captured && before.get(actual.to)?.type === actual.piece) motifs.push('Разменяте еднотипни фигури. След размяната сравнете активността и пешечната структура.');
   if (!motifs.length && actual.captured) motifs.push('След вземането проверете как противникът може да отвърне и кои линии се отварят.');
   if (!motifs.length && actual.piece === 'p') {
-    if (['d', 'e'].includes(actual.to[0])) motifs.push('Променяте централната пешечна структура. Проверете кои диагонали и линии се отварят за фигурите.');
-    else if (['b', 'g'].includes(actual.to[0]) && ['2', '3', '6', '7'].includes(actual.to[1])) motifs.push('Подготвяте фланговата подредба. Следете диагонала на офицера и слабостите, които пешката оставя зад себе си.');
+    if (['d', 'e'].includes(actual.to[0])) return { text: instruction, evidence };
+    if (['b', 'g'].includes(actual.to[0]) && ['2', '3', '6', '7'].includes(actual.to[1])) motifs.push('Подготвяте фланговата подредба. Следете диагонала на офицера и слабостите, които пешката оставя зад себе си.');
     else motifs.push('Печелите флангово пространство. Проверете как пешечният ход променя защитата на царя и полетата за фигурите.');
   }
   if (!motifs.length && actual.piece === 'k') motifs.push('Променяте позицията на царя. Проверете противниковите шахове и свободните полета около него.');

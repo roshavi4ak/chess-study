@@ -1,7 +1,7 @@
 "use client";
 
 import { recordStudentActivity } from "@/lib/recordStudentActivity";
-import { useEffect, useEffectEvent, useRef, useState, useSyncExternalStore, type CSSProperties } from "react";
+import { useEffect, useEffectEvent, useId, useRef, useState, useSyncExternalStore, type CSSProperties } from "react";
 import { useTranslations } from "next-intl";
 import { Chessboard, defaultArrowOptions, type Arrow } from "react-chessboard";
 import { ChevronFirst, ChevronLast, ChevronLeft, ChevronRight, Eraser, FileUp, Pause, Pencil, Play, RefreshCw } from "lucide-react";
@@ -29,13 +29,16 @@ const subscribe = () => () => {};
 
 const control = "inline-flex h-11 min-w-11 items-center justify-center rounded-lg bg-gray-200 px-3 font-medium text-gray-900 hover:bg-gray-300 disabled:cursor-not-allowed disabled:opacity-40 dark:bg-gray-700 dark:text-white dark:hover:bg-gray-600";
 
-export default function GameViewer({ initialGame = null, initialOrientation = "white", study }: {
+export default function GameViewer({ initialGame = null, initialOrientation = "white", study, keyMoves, scopeKeyboardShortcuts = false }: {
     initialGame?: ViewerGame | null;
     initialOrientation?: "white" | "black";
     study?: StudyPosition[];
+    keyMoves?: { label: string; moves: { ply: number; label: string }[] };
+    scopeKeyboardShortcuts?: boolean;
 }) {
     const t = useTranslations("WatchGame");
     const common = useTranslations("Common");
+    const boardId = useId();
     const mounted = useSyncExternalStore(subscribe, () => true, () => false);
     const [input, setInput] = useState("");
     const [error, setError] = useState<string | null>(null);
@@ -52,6 +55,7 @@ export default function GameViewer({ initialGame = null, initialOrientation = "w
     const [penMode, setPenMode] = useState(false);
     const [penStart, setPenStart] = useState<string | null>(null);
     const [boardKey, setBoardKey] = useState(0);
+    const viewerRef = useRef<HTMLDivElement>(null);
     const boardRef = useRef<HTMLDivElement>(null);
     const moveListRef = useRef<HTMLDivElement>(null);
 
@@ -116,6 +120,7 @@ export default function GameViewer({ initialGame = null, initialOrientation = "w
     // Keyboard: ←/→ step, ↑/Home first, ↓/End last, F flips. Ignored while typing.
     const onKey = useEffectEvent((event: KeyboardEvent) => {
         if (!game || event.ctrlKey || event.metaKey || event.altKey) return;
+        if (scopeKeyboardShortcuts && !viewerRef.current?.contains(document.activeElement)) return;
         if ((event.target as HTMLElement | null)?.closest("input, textarea, select, [contenteditable=true]")) return;
         const step: Record<string, number> = { ArrowLeft: ply - 1, ArrowRight: ply + 1, ArrowUp: 0, Home: 0, ArrowDown: total, End: total };
         if (event.key in step) {
@@ -217,7 +222,9 @@ export default function GameViewer({ initialGame = null, initialOrientation = "w
     const details = [headers.Event, headers.Site?.startsWith("http") ? null : headers.Site, headers.Date?.replace(/\.\?\?/g, ""), headers.Round && t("round", { round: headers.Round })].filter(Boolean);
 
     return (
-        <div className="space-y-5">
+        <div ref={viewerRef} tabIndex={scopeKeyboardShortcuts ? 0 : undefined}
+            role={scopeKeyboardShortcuts ? "group" : undefined} aria-label={scopeKeyboardShortcuts ? t("controls") : undefined}
+            className="space-y-5 rounded-xl focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-blue-600">
             {editing || !game ? (
                 <section className="space-y-3 rounded-xl border border-gray-200 bg-white p-4 shadow-sm dark:border-gray-700 dark:bg-gray-800/60">
                     <label htmlFor="watch-game-input" className="block font-semibold text-gray-900 dark:text-white">{t("inputLabel")}</label>
@@ -258,7 +265,7 @@ export default function GameViewer({ initialGame = null, initialOrientation = "w
                                 <Chessboard
                                     key={boardKey}
                                     options={{
-                                        id: "watch-game",
+                                        id: boardId,
                                         position: fen,
                                         boardOrientation: orientation,
                                         allowDragging: false,
@@ -290,6 +297,17 @@ export default function GameViewer({ initialGame = null, initialOrientation = "w
                             <button type="button" className={control} onClick={() => { setPlaying(false); goTo(total); }} disabled={ply >= total} aria-label={t("last")} title={t("last")}><ChevronLast className="h-5 w-5" aria-hidden="true" /></button>
                             <button type="button" className={cn(control, "gap-2")} onClick={() => setOrientation(side => (side === "white" ? "black" : "white"))} title={t("flipShortcut")}><RefreshCw className="h-4 w-4" aria-hidden="true" />{t("flip")}</button>
                         </nav>
+                        {keyMoves && (
+                            <nav aria-label={keyMoves.label} className="flex flex-wrap gap-2">
+                                {keyMoves.moves.map(move => (
+                                    <button key={move.ply} type="button" aria-pressed={ply === move.ply && !previewMove}
+                                        onClick={() => { setPlaying(false); goTo(move.ply); }}
+                                        className="min-h-10 rounded-md border border-blue-200 px-3 py-1 text-left text-sm font-medium text-blue-900 hover:bg-blue-50 aria-pressed:bg-blue-100 dark:border-blue-800 dark:text-blue-100 dark:hover:bg-blue-950 dark:aria-pressed:bg-blue-900">
+                                        {move.label}
+                                    </button>
+                                ))}
+                            </nav>
+                        )}
                         <div className="flex flex-wrap items-baseline justify-between gap-x-3 gap-y-1">
                             <p className="text-sm text-gray-500 dark:text-gray-400" aria-live="polite">
                                 {total === 0 ? t("positionOnly") : ply === 0 ? t("startPosition", { total }) : t("moveProgress", { move: moveLabel(game.moves[ply - 1]), ply, total })}

@@ -102,6 +102,7 @@ model Club {
 
 // An account may belong to several clubs. Its coach/student role applies in each assigned club.
 model ClubMembership {
+  chessnutEnabled Boolean @default(false)
   userId    String
   clubId    String
   user      User     @relation(fields: [userId], references: [id], onDelete: Cascade)
@@ -586,17 +587,24 @@ enum LeagueTier {
   DIAMOND
 }
 
-// A child's league tier. Children without a row are in WOOD. Tiers only go up.
+// Weekly tiers are kept as badges. Monthly tiers start at WOOD and only go up.
 model LeagueMembership {
   userId    String     @id
   user      User       @relation(fields: [userId], references: [id], onDelete: Cascade)
   tier      LeagueTier @default(WOOD)
+  monthlyTier LeagueTier @default(WOOD)
   updatedAt DateTime   @updatedAt
 }
 
-// Marks a finished week as processed (promotions applied), so it happens exactly once.
+// Historical weekly rollovers.
 model LeagueWeek {
   weekStart   String   @id // Sofia Monday, "YYYY-MM-DD"
+  promoted    Int      @default(0)
+  processedAt DateTime @default(now())
+}
+
+model LeagueMonth {
+  monthStart  String   @id // First day of a Sofia calendar month, "YYYY-MM-DD"
   promoted    Int      @default(0)
   processedAt DateTime @default(now())
 }

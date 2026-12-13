@@ -6,7 +6,7 @@ export const WEEKLY_GOAL_DAYS = 4;
 const WEAK_THEME_WINDOW_DAYS = 30;
 const WEAK_THEME_MIN_ATTEMPTS = 3;
 const WEAK_THEME_MIN_FAIL_RATE = 1 / 3;
-const ACTIVE_DAY_PUZZLES = 3;
+export const ACTIVE_DAY_PUZZLES = 3;
 
 // Lichess themes that describe phase, length or evaluation rather than a skill to practise.
 const NON_SKILL_TAGS = new Set([

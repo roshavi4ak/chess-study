@@ -47,6 +47,7 @@ test("coaches can preview all games and only club releases are visible to studen
     assert.deepEqual(await visibleIds({ role: "COACH", clubIds: [] }), [
         first, second, third, fourth,
         "ruger-gebhard", "zeissl-walthoffen", "spielmann-wahle", "przepiorka-prokes",
+        "znosko-borovsky-mackenzie", "tarrasch-eckart", "flohr-pitschak", "pitschak-flohr",
     ]);
 
     setCoach("alpha");

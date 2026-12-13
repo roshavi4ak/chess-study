@@ -1,7 +1,7 @@
 import { Prisma } from "@prisma/client";
 import { prisma } from "@/lib/db";
-import { allocateQuizSections, type QuestionHistory } from "@/lib/visualQuizBank";
-import { DEFAULT_QUIZ_LENGTH, type QuizSection, type VisualQuizLevel } from "@/lib/visualQuizLevels";
+import { allocateQuizSections, selectCalibratedQuizRound, type QuestionHistory } from "@/lib/visualQuizBank";
+import type { QuizSection, VisualQuizLevel } from "@/lib/visualQuizLevels";
 import { activityTasks } from "@/lib/activityContest";
 
 async function lockStudent(tx: Prisma.TransactionClient, userId: string) {
@@ -24,8 +24,7 @@ async function writeRound(tx: Prisma.TransactionClient, userId: string, context:
 }
 
 export async function beginQuizRound(userId: string, context: string, level: VisualQuizLevel | null, clubId?: string | null, mix?: QuizSection[]) {
-    const sections = mix ?? (level ? [{ level, topic: "" as const, count: DEFAULT_QUIZ_LENGTH }] : []);
-    if (!sections.length) return null;
+    if (mix ? !mix.length : !level) return null;
     return prisma.$transaction(async tx => {
         await lockStudent(tx, userId);
         const existing = await tx.visualQuizRound.findUnique({ where: { userId_context: { userId, context } } });
@@ -35,7 +34,11 @@ export async function beginQuizRound(userId: string, context: string, level: Vis
             clubId ? reservedQuizQuestions(tx, clubId) : new Set<string>(),
         ]);
         const history = new Map(seen.map(item => [item.questionId, { times: item.timesGiven, lastGivenAt: item.lastGivenAt.getTime() }]));
-        const selection = allocateQuizSections(sections, history, reserved);
+        if (!mix && level) {
+            const questions = selectCalibratedQuizRound(level, history, reserved);
+            return questions.length ? writeRound(tx, userId, context, level, questions.map(question => question.id)) : null;
+        }
+        const selection = allocateQuizSections(mix ?? [], history, reserved);
         if (!selection.ok) return null;
         return writeRound(tx, userId, context, level, selection.allocated.flat().map(question => question.id));
     });

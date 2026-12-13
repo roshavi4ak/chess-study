@@ -8,7 +8,8 @@ import { loadPuzzleMistakes } from "@/lib/attemptReview";
 import { readMoveErrors, validateExerciseReviews } from "@/lib/attemptMoves";
 import { Link } from "@/i18n/navigation";
 import AttemptReview from "@/components/AttemptReview";
-import { isVisualQuizLevel } from "@/lib/visualQuizLevels";
+import VisualQuizReview from "@/components/VisualQuizReview";
+import { readQuizAnswers } from "@/lib/visualQuizReview";
 
 export default async function ActivityReviewPage({ params }: { params: Promise<{ id: string; kind: string; attemptId: string }> }) {
     const { id, kind, attemptId } = await params;
@@ -54,23 +55,36 @@ export default async function ActivityReviewPage({ params }: { params: Promise<{
                 attempts={[{ id: attempt.id, student: studentName, at: attempt.createdAt.toISOString(), success: attempt.status === "PERFECT", usedHints: attempt.usedHints,
                     errors: attempt.moveErrors === null ? null : readMoveErrors(attempt.moveErrors) }]} /></>;
     } else if (kind === "play") {
-        const attempt = await prisma.playSession.findFirst({ where: { id: attemptId, userId: id } });
+        // Localized routing can pass a percent-encoded colon in a play session ID.
+        let sessionId: string;
+        try { sessionId = decodeURIComponent(attemptId); } catch { notFound(); }
+        const attempt = await prisma.playSession.findFirst({ where: { id: sessionId, userId: id } });
         if (!attempt) notFound();
         const tProfile = await getTranslations("StudentProfile");
         title = tProfile.has(`kind_${attempt.kind}`) ? tProfile(`kind_${attempt.kind}`) : attempt.kind;
         const date = new Intl.DateTimeFormat(locale, { dateStyle: "medium", timeStyle: "short", timeZone: "Europe/Sofia" });
-        const quizLevel = attempt.kind === "VISUAL_QUIZ" ? attempt.key.split(":")[1] : undefined;
-        const quizLabel = isVisualQuizLevel(quizLevel) ? (await getTranslations("VisualQuiz"))(`level_${quizLevel}`) : null;
         const details = attempt.details && typeof attempt.details === "object" && !Array.isArray(attempt.details) ? attempt.details : {};
-        let exercises: ReturnType<typeof validateExerciseReviews> = [];
-        try { exercises = validateExerciseReviews(details.exercises ?? []); } catch { /* Older activities did not store review data. */ }
-        // Older activities often have only a score, not a replay or wrong moves.
+        if (attempt.kind === "VISUAL_QUIZ") {
+            const answers = readQuizAnswers(details.quizAnswers);
+            const prefix = "visual-quiz:";
+            const round = !answers.length && sessionId.startsWith(prefix)
+                ? await prisma.visualQuizRound.findFirst({ where: { id: sessionId.slice(prefix.length), userId: id }, select: { questionIds: true } })
+                : null;
+            content = await VisualQuizReview({
+                level: attempt.key.split(":")[1], score: attempt.score, answers, locale,
+                total: answers.length || round?.questionIds.length || 0,
+            });
+        } else {
+            let exercises: ReturnType<typeof validateExerciseReviews> = [];
+            try { exercises = validateExerciseReviews(details.exercises ?? []); } catch { /* Older activities did not store review data. */ }
+            content = <><p>{t("score", { score: attempt.score })}</p><p>{attempt.key}</p>
+                {exercises.length ? exercises.map((exercise, index) => <AttemptReview key={index} fen={exercise.fen} moves={exercise.moves} title={t("exercise", { number: index + 1 })}
+                    attempts={[{ id: `${attempt.id}:${index}`, student: studentName, at: attempt.createdAt.toISOString(), success: exercise.success, errors: exercise.errors, answer: exercise.answer }]} />)
+                    : <p className="text-gray-500">{t("legacyActivity")}</p>}
+            </>;
+        }
         content = <div className="rounded-xl border border-gray-200 dark:border-gray-700 p-5 space-y-3">
-            <p>{date.format(attempt.createdAt)}</p><p>{t("score", { score: attempt.score })}</p>
-            <p>{quizLabel ?? attempt.key}</p>
-            {exercises.length ? exercises.map((exercise, index) => <AttemptReview key={index} fen={exercise.fen} moves={exercise.moves} title={t("exercise", { number: index + 1 })}
-                attempts={[{ id: `${attempt.id}:${index}`, student: studentName, at: attempt.createdAt.toISOString(), success: exercise.success, errors: exercise.errors, answer: exercise.answer }]} />)
-                : attempt.kind !== "VISUAL_QUIZ" && <p className="text-gray-500">{t("legacyActivity")}</p>}
+            <p>{date.format(attempt.createdAt)}</p>{content}
         </div>;
     } else notFound();
     return <main className="mx-auto max-w-6xl px-4 py-6 space-y-5">

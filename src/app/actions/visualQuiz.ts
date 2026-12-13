@@ -3,7 +3,8 @@
 import { createHash } from "node:crypto";
 import { auth } from "@/auth";
 import { prisma } from "@/lib/db";
-import { scoreQuizQuestions, scoreVisualQuiz } from "@/lib/visualQuiz";
+import { scoreQuizQuestions, VISUAL_QUIZ_QUESTIONS } from "@/lib/visualQuiz";
+import { quizAnswerDetails } from "@/lib/visualQuizReview";
 import { isVisualQuizLevel, MIXED_QUIZ_TAG, readQuizMix } from "@/lib/visualQuizLevels";
 import { sofiaDay } from "@/lib/reviewSchedule";
 
@@ -56,11 +57,17 @@ export async function finishVisualQuiz(roundId: string, answers: number[]) {
         key = `quiz:${round.level}:practice`;
     }
     const { quizBankQuestion } = await import("@/lib/visualQuizBank");
-    const questions = round.questionIds.map(id => quizBankQuestion(id));
-    if (questions.some(question => !question)) throw new Error("Quiz round is unavailable");
-    const score = scoreQuizQuestions(questions.map(question => question!), answers);
+    const questions = round.questionIds.map(id => {
+        const question = quizBankQuestion(id);
+        if (!question) throw new Error("Quiz round is unavailable");
+        return question;
+    });
+    const score = scoreQuizQuestions(questions, answers);
     if (score === null) throw new Error("Invalid quiz answers");
-    await prisma.playSession.createMany({ data: [{ id: `visual-quiz:${round.id}`, userId: user.id, kind: "VISUAL_QUIZ", key, score }], skipDuplicates: true });
+    await prisma.playSession.createMany({
+        data: [{ id: `visual-quiz:${round.id}`, userId: user.id, kind: "VISUAL_QUIZ", key, score, details: quizAnswerDetails(questions, answers) }],
+        skipDuplicates: true,
+    });
     return { status: "saved" } as const;
 }
 
@@ -70,13 +77,14 @@ export async function saveVisualQuiz(level: string, attemptId: string, answers: 
     if (!isVisualQuizLevel(level) || typeof attemptId !== "string" ||
         !UUID.test(attemptId)) throw new Error("Invalid quiz attempt");
 
-    const score = scoreVisualQuiz(level, answers);
+    const questions = VISUAL_QUIZ_QUESTIONS[level];
+    const score = scoreQuizQuestions(questions, answers);
     if (score === null) throw new Error("Invalid quiz answers");
 
     // The same submission may be retried if the first response is lost.
     const id = createHash("sha256").update(`${userId}:${attemptId}`).digest("hex");
     await prisma.playSession.createMany({
-        data: [{ id, userId, kind: "VISUAL_QUIZ", key: `quiz:${level}:sample`, score }],
+        data: [{ id, userId, kind: "VISUAL_QUIZ", key: `quiz:${level}:sample`, score, details: quizAnswerDetails(questions, answers) }],
         skipDuplicates: true,
     });
     return { status: "saved" } as const;

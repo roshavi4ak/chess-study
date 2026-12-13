@@ -196,3 +196,80 @@ The final command checks the import manifest without connecting to or mutating t
 All 694 terminal notes across the 29 live practices now use original closing commentary in Bulgarian: 679 translated from downloaded English sources and 15 recovered from the original Bulgarian backup. The intermediate move-recap repair was superseded at the user's request. Preparation requires endings from `openings/bulgarian/endpoint-notes.json`, built by `scripts/prepare-original-closing-notes.cjs` from the original source-to-translation record. Traxler's 26 closing notes use the same original translations. Edit translations in `original-closing-translations.json`, rebuild the endpoint map, and synchronize local trees with `scripts/sync-reviewed-opening-endings.cjs`; do not replace original commentary with generated summaries.
 
 The frontend was also corrected: wrong-move hints use the current position instead of the next position's note, and explicitly name the legal saved continuation. See [the audit and deployment report](opening-hint-audit-2026-10-08.md). Repairs update existing node notes in place; never reimport a course to correct its text, because recreating node IDs would break the relationship to student progress.
+
+## Courses from saved variation menus, 9 December 2026
+
+The four new courses brought the live Openings catalog to 33 interactive practices. The saved menus contain the move sequences. Bulgarian titles, hints, and closing explanations were authored from the positions because the menus contain no original position commentary. The Slav course has a separately written explanation for every ending. The larger courses also use board-based hints and branch-specific explanations.
+
+| Published practice | Side | Lines | Nodes |
+| --- | --- | ---: | ---: |
+| [Славянска защита – основен вариант с 4...dxc4](https://shah.belovezem.com/bg/practices/cmxfxzorc0001pgfmw04hq86x) | Black | 10 | 155 |
+| [Каталонско начало](https://shah.belovezem.com/bg/practices/cmxfy6vg50001pgkfnfifkhql) | White | 22 | 310 |
+| [Гамбит Еванс](https://shah.belovezem.com/bg/practices/cmxfy6w1p00hbpgkf22gkr6cy) | White | 22 | 244 |
+| [Нимцоиндийска защита](https://shah.belovezem.com/bg/practices/cmxfy6whs00uxpgkfsztcc03t) | Black | 89 | 1,113 |
+
+The Slav was imported first. A signed-in check from the Bulgarian Openings page reached the trainer, displayed ten lines and the position-specific Bulgarian hints, and completed the first line with its closing explanation. The other three courses were imported afterward. A read-only post-import comparison verified the stored tree, notes, numbered endpoints, side, and metadata for each course. Seven shorter Nimzo-Indian source lines remain as prefixes of longer lines.
+
+The [next ten-course manifest](../openings/bulgarian/saved-courses/next-ten-practices.json) contains 243 numbered lines. Two shorter Pirc lines and two shorter Grünfeld lines remain as prefixes. The editable notes and metadata are in [the saved courses folder](../openings/bulgarian/saved-courses/). Regenerate or validate the batch from the project root:
+
+```powershell
+node scripts/prepare-saved-opening-practices.cjs next-ten openings/bulgarian/saved-courses/next-ten-practices.json
+node scripts/import-bulgarian-practices.cjs openings/bulgarian/saved-courses/next-ten-practices.json --check
+```
+
+Preparation replays every source move and verifies the resulting FEN, Bulgarian notes at student turns, and the numbered endpoints. The same script accepts `slav` and `queue` for reproducing the published batches and comparing their data.
+
+### Learning notes and repeated text
+
+The trainer uses the legal saved continuations to put the move notation in the first-time note on every student turn. The first Nimzo-Indian note after `1. d4` therefore starts with `Изиграйте Nf6.` and displays the explanation underneath. Previously seen lines retain the coach-hint toggle and the existing scoring rules.
+
+The 9 December cleanup removed the repeated central-pawn sentence from 138 live notes across 21 practices. A read-only check confirmed zero matches in practice notes, opening-step notes, or course descriptions. The update retained all node IDs and terminal explanations. The authoring script and prepared imports no longer emit the sentence. All 910 student-turn positions in the four newly imported practices were checked against their saved continuations.
+
+Build `EH7vdbbH91504iSiZF0zs` was activated through `site-change-guard`. The browser check replayed the exact Nimzo-Indian example through `8. e3`, verified the first `Nf6` note and cleaned `d6` note, and checked the automatic first note in the Slav, Catalan, and Evans courses. Deployment logs and the preceding release are under `/var/tmp/shah-practice-notes-20261209.v5v2tvll`.
+
+All 33 live course descriptions also begin with an explicit first move. For a Black course, the instruction lists the reply to each supported White opening move. The preparation scripts derive this sentence from the first playable positions and verify the resulting FENs before writing the import manifest. The same instructions are included in the prepared ten-course batch.
+
+### Ten-course batch published on 9 December 2026
+
+The batch added 243 numbered lines, 2,918 positions, and 1,699 Bulgarian notes. A read-only post-import comparison verified every saved move, FEN, note, line number, parent, and sibling order against the import manifest. The catalog now contains 43 practices, including the previous 33.
+
+| Published practice | Side | Lines |
+| --- | --- | ---: |
+| [Староиндийска атака](https://shah.belovezem.com/bg/practices/cmxfzraof0001oycap7jl9qkg) | White | 15 |
+| [Защита на двата коня](https://shah.belovezem.com/bg/practices/cmxfzrazj0093oyca2z6jgpdn) | Black | 12 |
+| [Сицилианска защита – вариант Найдорф](https://shah.belovezem.com/bg/practices/cmxfzrb7j00j3oyca1ka8ypid) | Black | 20 |
+| [Защита Пирц](https://shah.belovezem.com/bg/practices/cmxfzrblz00zroyca5v9rnmxn) | Black | 44 |
+| [Защита Грюнфелд](https://shah.belovezem.com/bg/practices/cmxfzrchb027joycaxfjhi54i) | Black | 33 |
+| [Гамбит Смит–Мора – приет вариант с 4...Nc6](https://shah.belovezem.com/bg/practices/cmxfzrd1002vroycafqonhlbo) | White | 52 |
+| [Дебют на Бърд](https://shah.belovezem.com/bg/practices/cmxfzrdkh03k1oycahfhykju8) | White | 21 |
+| [Гамбит Блекмар–Димер](https://shah.belovezem.com/bg/practices/cmxfzrdvz03wnoycanrmdmdwa) | White | 17 |
+| [Холандска защита и преходи след 1...e6](https://shah.belovezem.com/bg/practices/cmxfzre21044toycat7q264bd) | Black | 17 |
+| [Защита срещу ранно излизане на дамата](https://shah.belovezem.com/bg/practices/cmxfzre7204bdoycax7eyszrz) | Black | 12 |
+
+The live browser check opened each course from the Bulgarian Openings page, verified its line count and first-move instruction, played the first student move, and confirmed the expected opponent reply and next Bulgarian note. The check used the automatic learning notes with the optional hint toggle off. The local verification checked move notation at all 1,456 student-turn positions, including all three Pirc starts.
+
+### Ten additional courses published on 9 December 2026
+
+The [review batch](../openings/bulgarian/saved-courses/review-ten-practices.json) contains five White and five Black courses. Their 237 saved variations yield 233 numbered lines. Two short Scotch Gambit paths and two short Caro-Kann paths occur as beginnings of longer variations. No complete source path matched a live practice for the same side.
+
+The saved menus supply the moves. [The editable Bulgarian course notes](../openings/bulgarian/saved-courses/review-ten.json) provide a written explanation for every ending and additional position-specific hints, alongside the board-based hints generated for other student turns. The manifest includes an explicit first move for each course, including each supported White start in the two Black courses with multiple first positions.
+
+The approved batch added 233 numbered lines, 2,759 positions, and 1,610 Bulgarian notes. The catalog now has 53 courses. Read-only verification compared every imported move, position, note, endpoint, and parent-child relationship with the reviewed manifest. The live browser check verified the first-move instructions on the ten catalog cards, then completed one line per course as a guest. All 93 student turns in those lines displayed the expected move with the optional hint toggle off, and each finish displayed the full Bulgarian closing explanation.
+
+| Published practice | Side | Lines |
+| --- | --- | ---: |
+| [Шотландски гамбит](https://shah.belovezem.com/bg/practices/cmxg0otc30001oyyu69flc0eg) | White | 40 |
+| [Атака на двата коня срещу Каро-Кан](https://shah.belovezem.com/bg/practices/cmxg0ou2y00pvoyyu4sgsthh1) | White | 28 |
+| [Дебют Нимцович–Ларсен](https://shah.belovezem.com/bg/practices/cmxg0oues010xoyyunl3rt1da) | White | 15 |
+| [Дебют Рети – 2. c4 срещу 1...d5](https://shah.belovezem.com/bg/practices/cmxg0ouu001fnoyyup9v1ubfw) | White | 14 |
+| [Атака Тромповски и сродни линии с 2. Bg5](https://shah.belovezem.com/bg/practices/cmxg0ov1w01ntoyyurw92md23) | White | 15 |
+| [Будапещенски гамбит](https://shah.belovezem.com/bg/practices/cmxg0ovep0203oyyufv94anmo) | Black | 22 |
+| [Защита Нимцович с 1...Nc6](https://shah.belovezem.com/bg/practices/cmxg0ovww02froyyufhhl4via) | Black | 17 |
+| [Защита Оуен и подредби с 1...b6](https://shah.belovezem.com/bg/practices/cmxg0ow4e02oboyyupxtl0z4x) | Black | 20 |
+| [Стара защита Бенони](https://shah.belovezem.com/bg/practices/cmxg0owri03aboyyuzg0fesgi) | Black | 40 |
+| [Защита „Черен лъв“](https://shah.belovezem.com/bg/practices/cmxg0ox9w03vjoyyurkfmvy3c) | Black | 22 |
+
+```powershell
+node scripts/prepare-saved-opening-practices.cjs review-ten openings/bulgarian/saved-courses/review-ten-practices.json
+node scripts/import-bulgarian-practices.cjs openings/bulgarian/saved-courses/review-ten-practices.json --check
+```

@@ -43,7 +43,20 @@ const prisma = {
         update: async ({ where, data }) => { const row = records.find(item => item.id === where.id); Object.assign(row, data); writes.push({ table: 'attemptUpdate', data }); return row; },
     },
     userTagStats: { upsert: async args => { writes.push({ table: 'tags', ...args }); } },
-    playSession: { findFirst: async () => null },
+    playSession: {
+        findFirst: async ({ where }) => records.find(row => Object.entries(where).every(([key, value]) => row[key] === value)) ?? null,
+        createMany: async ({ data }) => {
+            for (const row of data) {
+                if (!records.some(record => record.id === row.id)) records.push({ createdAt: new Date(), ...row });
+            }
+        },
+    },
+    visualQuizRound: { findFirst: async ({ where }) => {
+        const questions = load('src/lib/visualQuizBank.ts').quizBankPool('easy').slice(0, 2);
+        return where.id === 'round' && where.userId === 'student'
+            ? { id: 'round', context: 'practice:request', level: 'easy', questionIds: questions.map(question => question.id) }
+            : null;
+    } },
 };
 const load = sourceLoader({
     '@/auth': { auth: async () => session },
@@ -76,6 +89,38 @@ beforeEach(() => {
     };
 });
 afterEach(() => { cleanup(); globalThis.fetch = originalFetch; });
+
+test('a visual quiz saves the first submitted answers and reviews them in the student activity', async () => {
+    const { finishVisualQuiz } = load('src/app/actions/visualQuiz.ts');
+    const [first, second] = load('src/lib/visualQuizBank.ts').quizBankPool('easy');
+    const wrong = (second.correct + 1) % second.choices.length;
+    await finishVisualQuiz('round', [first.correct, wrong]);
+    await finishVisualQuiz('round', [first.correct, second.correct]);
+    assert.equal(records.length, 1);
+    assert.equal(records[0].score, 1);
+    const params = { id: 'student', kind: 'play', attemptId: encodeURIComponent(records[0].id) };
+    locale = 'bg';
+    render(wrap(await ReviewPage({ params: Promise.resolve(params) })));
+    assert(screen.getByText('1 верни от 2'));
+    assert(screen.getByText(first.prompt[1]));
+    assert(screen.getByText(second.prompt[1]));
+    const summaries = screen.getAllByRole('group');
+    assert(within(summaries[0]).getByText(messages.bg.VisualQuiz.correct));
+    assert(within(summaries[1]).getByText(messages.bg.VisualQuiz.incorrect));
+    const review = createTranslator({ locale, messages: messages[locale], namespace: 'AttemptReview' });
+    assert(within(summaries[1]).getByText(review('quizSelected', { answer: second.choices[wrong][1] })));
+    assert(within(summaries[1]).getByText(review('quizCorrect', { answer: second.choices[second.correct][1] })));
+    assert(screen.getByText(second.explanation[1]));
+    await assert.rejects(ReviewPage({ params: Promise.resolve({ ...params, id: 'second' }) }), /NOT_FOUND/);
+});
+
+test('a visual quiz recorded before answer tracking still opens and shows its saved score', async () => {
+    records.push({ id: 'visual-quiz:old', userId: 'student', kind: 'VISUAL_QUIZ', key: 'quiz:easy:practice', score: 6, createdAt: new Date() });
+    const params = { id: 'student', kind: 'play', attemptId: records[0].id };
+    render(wrap(await ReviewPage({ params: Promise.resolve(params) })));
+    assert(screen.getByText('Score: 6'));
+    assert(screen.getByText(messages.en.AttemptReview.legacyQuiz));
+});
 
 for (const [fen, expected, alternatives] of [
     ['7k/5Q2/6K1/8/8/8/8/8 w - - 0 37', 'f7g7', ['f7f8', 'f7e8']],
@@ -421,7 +466,7 @@ test('student timelines and recent puzzle rows link to the specific recorded att
     const at = new Date('2026-10-28T10:00:00Z');
     const loadProfile = sourceLoader({
         '@/lib/db': { prisma: {
-            user: { findFirst: async () => ({ ...students[0], image: null, lichessId: null, startLevel: null, ratingPuzzle: 1500, ratingBullet: null, ratingBlitz: null, ratingRapid: null, ratingClassical: null }) },
+            user: { findFirst: async () => ({ ...students[0], memberships: [{ chessnutEnabled: false }], image: null, lichessId: null, startLevel: null, ratingPuzzle: 1500, ratingBullet: null, ratingBlitz: null, ratingRapid: null, ratingClassical: null }) },
             practiceAttempt: { findMany: async () => [] },
             puzzleAttempt: { findMany: async () => [{ id: 'exact-puzzle-attempt', success: false, points: -10, createdAt: at, puzzle }] },
             playSession: { findMany: async () => [{ id: 'exact-level-attempt', kind: 'LEVEL_TEST', key: 'level:pawn-1', score: 4, won: false, details: null, createdAt: at }] },
@@ -434,6 +479,7 @@ test('student timelines and recent puzzle rows link to the specific recorded att
     assert.equal(profile.recentPuzzles[0].attemptId, 'exact-puzzle-attempt');
     assert.deepEqual(profile.timeline.map(event => event.id).sort(), ['exact-level-attempt', 'exact-puzzle-attempt']);
     const loadPage = sourceLoader({
+        '@/lib/db': { prisma: {} },
         '@/lib/studentProfile': { GAMES_PAGE_SIZE: 30, loadStudentProfile: async () => profile },
         '@/lib/attemptReview': { activityReviewHref: (id, kind, attemptId) => `/coach/students/${id}/activity/${kind}/${attemptId}` },
         '@/lib/clubAccess': { getCoachContext: async () => coach },
@@ -448,6 +494,7 @@ test('student timelines and recent puzzle rows link to the specific recorded att
         params: Promise.resolve({ id: 'student' }), searchParams: Promise.resolve({}),
     });
     const { container } = render(wrap(page));
+    assert.ok(container.textContent.includes(messages[locale].StudentProfile.showChessnut));
     const timelineLinks = [...container.querySelectorAll('#timeline ol a')];
     assert.equal(timelineLinks.length, 2);
     assert.deepEqual(timelineLinks.map(link => link.getAttribute('href')).sort(), [

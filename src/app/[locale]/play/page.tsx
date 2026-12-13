@@ -3,6 +3,7 @@
 import { recordStudentActivity } from "@/lib/recordStudentActivity";
 import { useState, useRef, useEffect, useCallback } from "react";
 import { Chess } from "chess.js";
+import { signIn } from "next-auth/react";
 import { Chessboard } from "react-chessboard";
 import type { PieceDropHandlerArgs, PieceHandlerArgs, ChessboardOptions } from "react-chessboard";
 import { getAvailableUsers, type AvailableUser } from "@/app/actions/users";
@@ -71,6 +72,7 @@ function PlayContent() {
     // Status and errors
     const [status, setStatus] = useState<string>(t("makeYourMove"));
     const [error, setError] = useState<string>('');
+    const [needsLogin, setNeedsLogin] = useState(false);
 
     // Board orientation
     const [boardOrientation, setBoardOrientation] = useState<'white' | 'black'>('white');
@@ -267,7 +269,10 @@ function PlayContent() {
                             }
                         }
                     },
-                    (err) => console.error('Lichess event stream error:', err)
+                    (err, status) => {
+                        if (status === 401) setNeedsLogin(true);
+                        else console.error('Lichess event stream error:', err);
+                    }
                 );
             }
         };
@@ -338,12 +343,14 @@ function PlayContent() {
         try {
             const token = await getLichessAccessToken();
             if (!token) {
-                setError(t("loginLichessToPlay"));
+                setNeedsLogin(true);
                 setStatus('');
                 return;
             }
             lichessTokenRef.current = token;
-            const gameId = await createLichessAIChallenge(token, lichessLevel);
+            const gameId = await createLichessAIChallenge(token, lichessLevel, () => {
+                setNeedsLogin(true);
+            });
             if (!gameId) {
                 setError(t("failedCreateGame"));
                 setStatus('');
@@ -634,7 +641,7 @@ function PlayContent() {
                                 <option value="7">{t("level")} 7</option>
                                 <option value="8">{t("level")} 8</option>
                             </select>
-                            {!lichessGameStarted && (
+                            {!lichessGameStarted && !needsLogin && (
                                 <button
                                     onClick={startLichessGame}
                                     className="px-4 py-1 bg-green-600 hover:bg-green-700 text-white rounded-lg font-medium transition-colors"
@@ -724,7 +731,7 @@ function PlayContent() {
 
                                     <button
                                         onClick={startUserChallenge}
-                                        disabled={availableUsers.length === 0}
+                                        disabled={needsLogin || availableUsers.length === 0}
                                         className="w-full px-4 py-2 bg-blue-600 hover:bg-blue-700 disabled:bg-gray-400 text-white rounded-lg font-medium transition-colors"
                                     >
                                         {t("sendChallenge")}
@@ -749,13 +756,23 @@ function PlayContent() {
                         </div>
                     )}
 
+                    {needsLogin && !lichessGameStarted && (
+                        <div role="alert" className="mb-3 text-sm">
+                            <p>{t("loginLichessToPlay")}</p>
+                            <button type="button" className="mt-2 rounded-lg bg-blue-600 px-4 py-2 text-white hover:bg-blue-700"
+                                onClick={() => signIn("lichess", { callbackUrl: window.location.href })}>
+                                {t("reconnectLichess")}
+                            </button>
+                        </div>
+                    )}
+
                     {status && (
                         <div className="text-sm font-medium text-blue-600 dark:text-blue-400 mb-2">
                             {status}
                         </div>
                     )}
 
-                    {error && (
+                    {error && !needsLogin && (
                         <div className="text-sm font-medium text-red-600 dark:text-red-400 mb-2">
                             {error}
                         </div>

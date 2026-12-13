@@ -136,6 +136,9 @@ export interface AdminUser extends ClubMember {
 
 export interface AdminOverview {
     query: string;
+    role: Role | "";
+    club: string;
+    sort: "coaches-first" | "name-asc" | "name-desc";
     clubs: AdminClub[];
     // Search results, or the first accounts so existing members can be added to another club too.
     users: AdminUser[];
@@ -143,31 +146,41 @@ export interface AdminOverview {
 
 const USER_LIMIT = 100;
 
-export async function getAdminOverview(query = ""): Promise<AdminOverview> {
+export async function getAdminOverview(query = "", filters: { role?: string; club?: string; sort?: string } = {}): Promise<AdminOverview> {
     await requireSiteAdmin();
     const search = query.trim().slice(0, 60);
+    const role = filters.role === "COACH" || filters.role === "STUDENT" ? filters.role : "";
+    const sort = filters.sort === "name-asc" || filters.sort === "name-desc" ? filters.sort : "coaches-first";
     const memberFields = { id: true, name: true, image: true, lichessId: true } as const;
     const userFields = { ...memberFields, role: true, memberships: { select: { clubId: true } } } as const;
-    const [clubs, users] = await Promise.all([
-        prisma.club.findMany({
-            orderBy: { name: "asc" },
-            select: {
-                id: true, name: true, joinCode: true,
-                memberships: { where: { user: { role: "COACH" } }, select: { user: { select: memberFields } }, orderBy: { user: { name: "asc" } } },
-                _count: { select: { memberships: { where: { user: { role: "STUDENT" } } } } },
-            },
-        }),
-        prisma.user.findMany({
-            where: search
-                ? { OR: [{ name: { contains: search, mode: "insensitive" } }, { lichessId: { contains: search.toLowerCase() } }] }
-                : {},
-            select: userFields,
-            orderBy: [{ role: "desc" }, { name: "asc" }],
-            take: USER_LIMIT,
-        }),
-    ]);
+    const clubs = await prisma.club.findMany({
+        orderBy: { name: "asc" },
+        select: {
+            id: true, name: true, joinCode: true,
+            memberships: { where: { user: { role: "COACH" } }, select: { user: { select: memberFields } }, orderBy: { user: { name: "asc" } } },
+            _count: { select: { memberships: { where: { user: { role: "STUDENT" } } } } },
+        },
+    });
+    const club = filters.club === "none" ? "none" : clubs.find(entry => entry.id === filters.club)?.id ?? "";
+    const users = await prisma.user.findMany({
+        where: {
+            ...(search && { OR: [{ name: { contains: search, mode: "insensitive" } }, { lichessId: { contains: search.toLowerCase() } }] }),
+            ...(role && { role }),
+            ...(club && { memberships: club === "none" ? { none: {} } : { some: { clubId: club } } }),
+        },
+        select: userFields,
+        orderBy: [
+            ...(sort === "coaches-first" ? [{ role: "desc" } as const] : []),
+            { name: { sort: sort === "name-desc" ? "desc" : "asc", nulls: "last" } },
+            { id: "asc" },
+        ],
+        take: USER_LIMIT,
+    });
     return {
         query: search,
+        role,
+        club,
+        sort,
         clubs: clubs.map(({ memberships, _count, ...club }) => ({ ...club, coaches: memberships.map(member => member.user), studentCount: _count.memberships })),
         users: users.map(({ memberships, ...user }) => ({ ...user, clubIds: memberships.map(member => member.clubId) })),
     };

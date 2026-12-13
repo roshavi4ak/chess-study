@@ -3,7 +3,7 @@
 import { useState, useTransition } from "react";
 import { useRouter } from "next/navigation";
 import { useSession } from "next-auth/react";
-import { useTranslations } from "next-intl";
+import { useLocale, useTranslations } from "next-intl";
 import { Pencil } from "lucide-react";
 import type { Role } from "@prisma/client";
 import { createClub, renameClub, setMembership, type AdminOverview, type AdminUser } from "@/app/actions/clubs";
@@ -35,16 +35,39 @@ function useAction() {
 
 export default function ClubAdmin({ overview }: { overview: AdminOverview }) {
     const t = useTranslations("Clubs");
+    const tRole = useTranslations("Role");
+    const locale = useLocale();
     const { pending, error, run } = useAction();
     const [name, setName] = useState("");
+    const [clubQuery, setClubQuery] = useState("");
+    const [clubSort, setClubSort] = useState("name-asc");
+    const search = clubQuery.trim().toLocaleLowerCase(locale);
+    const visibleClubs = overview.clubs.filter(club =>
+        club.name.toLocaleLowerCase(locale).includes(search) || club.joinCode.toLowerCase().includes(search),
+    );
+    visibleClubs.sort((a, b) => {
+        const byName = a.name.localeCompare(b.name, locale);
+        if (clubSort === "students-desc") return b.studentCount - a.studentCount || byName;
+        return clubSort === "name-desc" ? -byName : byName;
+    });
 
     return (
         <div className="space-y-6">
             <section className="bg-white dark:bg-gray-800 shadow rounded-lg p-4 sm:p-6 space-y-4">
                 <h2 className="text-lg font-bold text-gray-900 dark:text-white">{t("clubsTitle")}</h2>
-                <ul className="divide-y divide-gray-100 dark:divide-gray-700">
-                    {overview.clubs.map(club => <ClubRow key={club.id} club={club} />)}
-                </ul>
+                <div className="flex flex-wrap gap-2">
+                    <input type="search" aria-label={t("searchClubs")} placeholder={t("searchClubs")} value={clubQuery} onChange={event => setClubQuery(event.target.value)} className={`${fieldClass} flex-1 min-w-48`} />
+                    <select aria-label={t("sortClubs")} value={clubSort} onChange={event => setClubSort(event.target.value)} className={fieldClass}>
+                        <option value="name-asc">{t("nameAscending")}</option>
+                        <option value="name-desc">{t("nameDescending")}</option>
+                        <option value="students-desc">{t("mostStudents")}</option>
+                    </select>
+                </div>
+                {visibleClubs.length === 0 ? <p className="text-sm text-gray-500 dark:text-gray-400">{t("noMatchingClubs")}</p> : (
+                    <ul className="divide-y divide-gray-100 dark:divide-gray-700">
+                        {visibleClubs.map(club => <ClubRow key={club.id} club={club} />)}
+                    </ul>
+                )}
                 <form className="flex flex-wrap gap-2" onSubmit={event => { event.preventDefault(); if (name.trim()) run(() => createClub(name), () => setName("")); }}>
                     <label className="sr-only" htmlFor="new-club">{t("newClubName")}</label>
                     <input id="new-club" value={name} onChange={event => setName(event.target.value)} placeholder={t("newClubName")} maxLength={80} className={`${fieldClass} flex-1 min-w-48`} />
@@ -56,13 +79,28 @@ export default function ClubAdmin({ overview }: { overview: AdminOverview }) {
             <section className="bg-white dark:bg-gray-800 shadow rounded-lg p-4 sm:p-6 space-y-4">
                 <h2 className="text-lg font-bold text-gray-900 dark:text-white">{t("accountsTitle")}</h2>
                 <p className="text-sm text-gray-600 dark:text-gray-300">{t("accountsHint")}</p>
-                {/* A plain GET form: the search lives in the URL and the page loads the results on the server. */}
+                {/* The account filters live in the URL and run before the server limits results. */}
                 <form className="flex flex-wrap gap-2" method="get">
                     <label className="sr-only" htmlFor="user-search">{t("search")}</label>
-                    <input id="user-search" name="q" defaultValue={overview.query} placeholder={t("search")} className={`${fieldClass} flex-1 min-w-48`} />
-                    <button type="submit" className={buttonClass}>{t("searchButton")}</button>
+                    <input id="user-search" type="search" name="q" defaultValue={overview.query} placeholder={t("search")} className={`${fieldClass} w-full`} />
+                    <select name="role" aria-label={t("filterByRole")} defaultValue={overview.role} className={fieldClass}>
+                        <option value="">{t("allRoles")}</option>
+                        <option value="COACH">{tRole("coach")}</option>
+                        <option value="STUDENT">{tRole("student")}</option>
+                    </select>
+                    <select name="club" aria-label={t("filterByClub")} defaultValue={overview.club} className={`${fieldClass} max-w-full`}>
+                        <option value="">{t("allClubs")}</option>
+                        <option value="none">{t("noClub")}</option>
+                        {overview.clubs.map(club => <option key={club.id} value={club.id}>{club.name}</option>)}
+                    </select>
+                    <select name="sort" aria-label={t("sortAccounts")} defaultValue={overview.sort} className={fieldClass}>
+                        <option value="coaches-first">{t("coachesFirst")}</option>
+                        <option value="name-asc">{t("nameAscending")}</option>
+                        <option value="name-desc">{t("nameDescending")}</option>
+                    </select>
+                    <button type="submit" className={buttonClass}>{t("applyAccountFilters")}</button>
                 </form>
-                {!overview.query && <p className="text-xs text-gray-500 dark:text-gray-400">{t("showDefault")}</p>}
+                {!overview.query && !overview.role && !overview.club && <p className="text-xs text-gray-500 dark:text-gray-400">{t("showDefault")}</p>}
                 {overview.users.length === 0 ? <p className="text-sm text-gray-500 dark:text-gray-400">{t("noAccounts")}</p> : (
                     <ul className="divide-y divide-gray-100 dark:divide-gray-700">
                         {overview.users.map(user => <UserRow key={user.id} user={user} clubs={overview.clubs} />)}

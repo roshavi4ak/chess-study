@@ -44,10 +44,13 @@ export default function Dashboard() {
     return (
         <main className="max-w-7xl mx-auto py-6 sm:px-6 lg:px-8">
             <DashboardNameManager isNameSet={!!isNameSet} />
-            <div className="px-4 py-6 sm:px-0">
+            <div className="px-4 sm:px-0">
                 <h1 className="text-3xl font-bold text-gray-900 dark:text-white">
                     {t("title")}
                 </h1>
+                <div className="mt-4 max-w-2xl sm:mt-6">
+                    <DailyMission />
+                </div>
                 <div className="mt-6">
                     <p className="text-lg text-gray-700 dark:text-gray-300">
                         {t("welcomeBack")}, {session.user?.name}!
@@ -63,7 +66,6 @@ export default function Dashboard() {
 
                 <div className="mt-8 max-w-2xl space-y-4">
                     {session.user.role === "STUDENT" && <JoinClubCard />}
-                    <DailyMission />
                     <LevelSummary />
                     <ClubChallengeSummary />
                     {session.user.id && <LeagueSummary userId={session.user.id} />}

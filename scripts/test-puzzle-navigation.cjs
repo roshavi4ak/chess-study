@@ -7,6 +7,7 @@ const Module = require('node:module');
 const { test, before, beforeEach, afterEach } = require('node:test');
 const ts = require('typescript');
 const { JSDOM } = require('jsdom');
+const { sourceLoader } = require('./test-support/chessnut.cjs');
 
 // Resolve next-intl's extensionless Next imports as the bundler normally would.
 // The Link boundary is mocked; the shared localized helper itself is real.
@@ -233,6 +234,7 @@ for (const locale of ['en', 'bg']) {
             '@/app/actions/assignments': { getCoachOverview: async () => ({ students }) },
             '@/lib/coachDashboard': dashboard,
             '@/lib/studentActivity': studentActivity,
+            '@/lib/attemptReview': sourceLoader({ '@/lib/db': {} })('src/lib/attemptReview.ts'),
             '@/lib/coachDashboardData': {
                 loadDashboardTeams: async () => [],
                 loadDashboardActivity: async filters => {

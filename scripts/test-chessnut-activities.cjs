@@ -18,7 +18,7 @@ const originalFetch = globalThis.fetch;
 const boundaries = {
     'react-chessboard': { Chessboard: ({options}) => React.createElement('div',{'data-testid':options.id,'data-position':typeof options.position==='string'?options.position:JSON.stringify(options.position),'data-draggable':String(options.allowDragging)}) },
     'next/image': ({src,alt}) => React.createElement('img',{src,alt}),
-    'next-auth/react': { useSession: () => ({data:{user:{id:'student'}},status:'authenticated'}) },
+    'next-auth/react': { useSession: () => ({data:{user:{id:'student',role:'STUDENT',chessnutEnabled:true}},status:'authenticated'}) },
     '@/i18n/navigation': { Link: ({children,href}) => React.createElement('a',{href},children) },
     '@/app/actions/play': { recordPlaySession: async data => {saves.push(data);}, getPersonalBests:async()=>({byKey:{}}),getPuzzleLadder:async()=>ladder,getBotWins:async()=>({}) },
     '@/app/actions/users': { getAvailableUsers: async()=>[] },

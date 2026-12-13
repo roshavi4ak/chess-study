@@ -22,7 +22,6 @@ interface PendingReply {
     child: PracticeNode;
     history: string[];
     path: string[];
-    firstTime: boolean;
 }
 
 interface PracticeSessionProps {
@@ -55,7 +54,7 @@ export default function PracticeSession({ practice, initialProgress, initialAtte
     const [reviewIndex, setReviewIndex] = useState<number | null>(null);
     const [seenOnly, setSeenOnly] = useState(false);
     const [attempts, setAttempts] = useState<LineAttemptRecord[]>(() => initialAttempts.map(attempt => ({ ...attempt, createdAt: new Date(attempt.createdAt) })));
-    const [feedback, setFeedback] = useState<{ type: "incorrect" | "complete" | "note" | null; message: string }>({ type: null, message: "" });
+    const [feedback, setFeedback] = useState<{ type: "incorrect" | "complete" | null; message: string }>({ type: null, message: "" });
     const [highlightSquares, setHighlightSquares] = useState<Record<string, React.CSSProperties>>({});
     const [showCoachHints, setShowCoachHints] = useState(false);
     // Wrong tries in the current position; from the second one an arrow shows the expected move.
@@ -93,11 +92,19 @@ export default function PracticeSession({ practice, initialProgress, initialAtte
     const displayedGame = useMemo(() => new Chess(displayedNode.fen), [displayedNode.fen]);
     const reviewing = reviewIndex !== null;
     const hintNode = { ...displayedNode, children: getAvailableChildren(displayedNode, seenOnly ? seenIds : null) };
-    const hintsMessage = showCoachHints && (reviewing || feedback.type !== "complete")
-        ? formatPracticeHint(hintNode, moves => t("expectedMoveHint", { moves })) : "";
-    const displayedFeedback = reviewing
-        ? { type: "note", message: (currentLineFirstTime || showCoachHints) && displayedNode.notes ? `💡 ${displayedNode.notes}` : "" }
-        : feedback;
+    const expectedMoveHint = (moves: string) => t("expectedMoveHint", { moves });
+    const hasLiveFeedback = !reviewing && feedback.type !== null;
+    const learning = targetLine !== null && currentLineFirstTime && !hasLiveFeedback;
+    const note = displayedNode.notes?.trim() || "";
+    const learningNote = learning
+        ? (isOpponentTurn(displayedNode.fen) ? note : formatPracticeHint(hintNode, expectedMoveHint) || note)
+        : "";
+    const hintsMessage = showCoachHints && !learningNote && (reviewing || feedback.type !== "complete")
+        ? formatPracticeHint(hintNode, expectedMoveHint) : "";
+    const positionNote = learningNote || (reviewing && showCoachHints && !hintsMessage ? note : "");
+    const displayedFeedback = hasLiveFeedback
+        ? feedback
+        : { type: null, message: positionNote ? `💡 ${positionNote}` : "" };
     const displayedHighlights = reviewing && displayedNode.move ? {
         [displayedNode.move.slice(0, 2)]: { backgroundColor: "rgba(255, 255, 0, 0.4)" },
         [displayedNode.move.slice(2, 4)]: { backgroundColor: "rgba(255, 255, 0, 0.6)" },
@@ -120,7 +127,7 @@ export default function PracticeSession({ practice, initialProgress, initialAtte
         onReply: () => {
             if (!pendingReply) return;
             setPendingReply(null);
-            commitOpponentMove(pendingReply.parent, pendingReply.child, pendingReply.history, pendingReply.path, pendingReply.firstTime);
+            commitOpponentMove(pendingReply.parent, pendingReply.child, pendingReply.history, pendingReply.path);
         },
     });
 
@@ -144,7 +151,7 @@ export default function PracticeSession({ practice, initialProgress, initialAtte
                 expected: getAvailableChildren(currentNode, seenOnly ? seenIds : null).flatMap(child => child.move ? [child.move] : []) });
             wrongMoves.current += 1;
             setWrongAt(previous => ({ nodeId: currentNode.id, count: previous?.nodeId === currentNode.id ? previous.count + 1 : 1 }));
-            const hint = formatPracticeHint({ ...currentNode, children: getAvailableChildren(currentNode, seenOnly ? seenIds : null) }, moves => t("expectedMoveHint", { moves }));
+            const hint = formatPracticeHint({ ...currentNode, children: available }, expectedMoveHint);
             setFeedback({ type: "incorrect", message: hint ? t("wrongMoveHint", { hint }) : t("wrongMoveTryAgain") });
             return false;
         }
@@ -161,9 +168,9 @@ export default function PracticeSession({ practice, initialProgress, initialAtte
             if (!matchingChild.children.length) {
                 void handleLineComplete(newPath, playedUci);
             } else {
-                setFeedback({ type: matchingChild.notes && currentLineFirstTime ? "note" : null, message: matchingChild.notes && currentLineFirstTime ? `💡 ${matchingChild.notes}` : "" });
+                setFeedback({ type: null, message: "" });
                 const selected = selectOpponentReply(matchingChild, targetLine?.id ?? null, seenOnly);
-                if (selected) executeOpponentMove(matchingChild, selected, newHistory, newPath, currentLineFirstTime);
+                if (selected) executeOpponentMove(matchingChild, selected, newHistory, newPath);
             }
             return true;
         } catch (error) {
@@ -234,19 +241,19 @@ export default function PracticeSession({ practice, initialProgress, initialAtte
             void handleLineComplete([practice.tree.id]);
         } else if (isOpponentTurn(practice.tree.fen)) {
             const child = selectOpponentReply(practice.tree, candidate.id, onlySeen);
-            if (child) executeOpponentMove(practice.tree, child, [], [practice.tree.id], firstTime, physical);
+            if (child) executeOpponentMove(practice.tree, child, [], [practice.tree.id], physical);
         }
     }
 
-    function executeOpponentMove(parent: PracticeNode, child: PracticeNode, history: string[], path: string[], firstTime: boolean, physical = board.enabled) {
+    function executeOpponentMove(parent: PracticeNode, child: PracticeNode, history: string[], path: string[], physical = board.enabled) {
         if (!child.move) return;
         if (physical) {
-            setPendingReply({ parent, child, history, path, firstTime });
+            setPendingReply({ parent, child, history, path });
             highlightMove(child.move.slice(0, 2), child.move.slice(2, 4));
-        } else commitOpponentMove(parent, child, history, path, firstTime);
+        } else commitOpponentMove(parent, child, history, path);
     }
 
-    function commitOpponentMove(parent: PracticeNode, child: PracticeNode, history: string[], path: string[], firstTime: boolean) {
+    function commitOpponentMove(parent: PracticeNode, child: PracticeNode, history: string[], path: string[]) {
         if (!child.move) return;
         const gameCopy = new Chess(parent.fen);
         try {
@@ -258,7 +265,7 @@ export default function PracticeSession({ practice, initialProgress, initialAtte
             setCurrentNode(child);
             setNodePath(newPath);
             highlightMove(move.from, move.to);
-            setFeedback({ type: child.notes && firstTime ? "note" : null, message: child.notes && firstTime ? `💡 ${child.notes}` : "" });
+            setFeedback({ type: null, message: "" });
             if (!child.children.length) void handleLineComplete(newPath);
         } catch (error) { console.error(error); }
     }
@@ -347,7 +354,7 @@ export default function PracticeSession({ practice, initialProgress, initialAtte
                             board.disconnect(true);
                             if (pendingReply) {
                                 setPendingReply(null);
-                                commitOpponentMove(pendingReply.parent, pendingReply.child, pendingReply.history, pendingReply.path, pendingReply.firstTime);
+                                commitOpponentMove(pendingReply.parent, pendingReply.child, pendingReply.history, pendingReply.path);
                             }
                         }}
                     />

@@ -159,6 +159,74 @@ test("quiz selection uses unseen positions before repeats and reserves questions
     assert.equal(selectQuizRound(ordered, seen, 10).slice(8).every(question => seen.has(question.id)), true);
 });
 
+test("calibrated rounds keep eight skills, rotate themes and respect reserved question IDs", () => {
+    const { guestQuizRounds, quizBankQuestion, selectCalibratedQuizRound } = require("../src/lib/visualQuizBank.ts");
+    const { VISUAL_QUIZ_LEVELS, QUIZ_ROUND_TOPICS } = require("../src/lib/visualQuizLevels.ts");
+    const samples = guestQuizRounds();
+    for (const level of VISUAL_QUIZ_LEVELS) {
+        const seen = new Map();
+        let previous = [];
+        for (let index = 0; index < 6; index++) {
+            const reserved = new Set(previous.map(question => question.id));
+            const questions = selectCalibratedQuizRound(level, seen, reserved);
+            assert.equal(questions.length, 8, level);
+            assert.ok(questions.filter(question => question.mate).length <= 1, level);
+            for (const family of QUIZ_ROUND_TOPICS) {
+                assert.equal(questions.filter(question => family.includes(question.topic)).length, 1, level);
+            }
+            for (const question of questions) {
+                assert.equal(question.level, level);
+                assert.equal(seen.has(question.id), false, question.id);
+                assert.equal(quizBankQuestion(question.id)?.correct, question.correct, question.id);
+                seen.set(question.id, { times: 1, lastGivenAt: index });
+            }
+            previous = questions;
+        }
+        assert.equal(samples[level].length, 3);
+        assert.equal(new Set(samples[level].flat().map(question => question.fen)).size, 24);
+    }
+});
+
+test("calibrated questions have bilingual choices and keep old question IDs resolvable", () => {
+    const { quizBankQuestion } = require("../src/lib/visualQuizBank.ts");
+    const previous = require("../src/data/visual-quiz-bank.json");
+    const calibrated = require("../src/data/visual-quiz-calibrated.json");
+    const ids = new Set();
+    const diagrams = new Set();
+    for (const [level, questions] of Object.entries(calibrated)) {
+        for (const question of questions) {
+            const game = new Chess(question.fen);
+            assert.equal(game.isGameOver(), false, question.id);
+            assert.equal(quizBankQuestion(question.id)?.level, level);
+            assert.equal(question.choices.length, 4, question.id);
+            assert.ok(question.motif, question.id);
+            assert.ok(!ids.has(question.id), question.id);
+            ids.add(question.id);
+            const diagram = question.fen.split(" ").slice(0, 2).join(" ");
+            assert.ok(!diagrams.has(diagram), question.id);
+            diagrams.add(diagram);
+            for (const language of [0, 1]) {
+                assert.equal(new Set(question.choices.map(choice => choice[language])).size, 4, question.id);
+                assert.ok(question.prompt[language] && question.explanation[language] && question.choices[question.correct][language], question.id);
+            }
+            const notation = question.choices.map(choice => choice[0]);
+            if (notation.every(choice => /^(?:[KQRBN]?[a-h1-8x]*[a-h][1-8](?:=[QRBN])?|O-O(?:-O)?)$/.test(choice)) &&
+                question.topic !== "pawnStructure") {
+                const setup = /^After (.+?), which listed move/.exec(question.prompt[0])?.[1];
+                for (const move of setup?.split(" ") ?? []) game.move(move.replace(/^\d+\.+/, ""));
+                const legal = new Set(game.moves().map(san => san.replace(/[+#]$/, "")));
+                assert.ok(notation.every(choice => legal.has(choice)), question.id);
+            }
+        }
+        for (const question of previous[level]) {
+            const saved = quizBankQuestion(question.id);
+            assert.equal(saved?.level, level, question.id);
+            assert.deepEqual(saved?.choices, question.choices, question.id);
+            assert.equal(saved?.correct, question.correct, question.id);
+        }
+    }
+});
+
 test("large quiz mixes reserve exact topic matches before filling mixed sections", () => {
     const { allocateQuizSections, quizBankPool } = require("../src/lib/visualQuizBank.ts");
     const capacity = quizBankPool("expert", "plan").length;

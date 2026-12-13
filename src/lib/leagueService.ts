@@ -1,93 +1,80 @@
 import { prisma } from "@/lib/db";
-import { weeklyEffort } from "@/lib/effortBoard";
 import { getExcludedLichessIds } from "@/lib/leaderboardExclusions";
-import { loadProgressHistory, type ProgressHistory } from "@/lib/progressHistory";
-import { addDays, sofiaDay, weekDays } from "@/lib/reviewSchedule";
-import { ACTIVE_WINDOW_DAYS, formGroups, nextTier, rankGroup, type LeagueTierName } from "@/lib/leagues";
+import { loadProgressHistory } from "@/lib/progressHistory";
+import { addDays, sofiaDay } from "@/lib/reviewSchedule";
+import { FIRST_LEAGUE_MONTH, formGroups, leagueMonthStart, nextLeagueMonth, nextTier, rankGroup, type LeagueTierName } from "@/lib/leagues";
+import { monthlyLeagueEffort } from "@/lib/leagueEffort";
 import { clubStudentsWhere } from "@/lib/clubScope";
 
 export interface LeagueRow {
     id: string;
     name: string | null;
-    image: string | null;
+    tier: LeagueTierName;
     points: number;
+    practiceDays: number;
+    practiceWeeks: number;
     rank: number;
     promotes: boolean;
 }
 
 export interface LeagueGroup {
     tier: LeagueTierName;
-    index: number;
+    mixed: boolean;
     rows: LeagueRow[];
 }
 
-// Effort points for a week, using only what happened up to that week's Sunday.
-function pointsFor(userId: string, history: ProgressHistory, sunday: string) {
-    const upTo = <T extends { createdAt: Date }>(items: T[]) => items.filter(item => sofiaDay(item.createdAt) <= sunday);
-    return weeklyEffort({
-        now: new Date(`${sunday}T12:00:00Z`),
-        practiceAttempts: upTo(history.practiceAttempts.get(userId)!),
-        puzzleAttempts: upTo(history.puzzleAttempts.get(userId)!),
-        playSessions: upTo(history.playSessions.get(userId)!),
-        practices: history.practices,
-    }).effortPoints;
-}
-
-// Children only compete with the children of their own club.
-async function weekGroups(monday: string, clubId: string | null) {
-    const sunday = addDays(monday, 6);
+async function monthGroups(monthStart: string, clubId: string, through: Date): Promise<LeagueGroup[]> {
     const excluded = await getExcludedLichessIds();
-    const students = await prisma.user.findMany({ where: { ...clubStudentsWhere(clubId), lichessId: { notIn: excluded } }, select: { id: true, name: true, image: true } });
-    const memberships = await prisma.leagueMembership.findMany({ where: { userId: { in: students.map(student => student.id) } } });
-    const tiers = new Map(memberships.map(row => [row.userId, row.tier as LeagueTierName]));
-    // Enough puzzle history for the activity window before the week.
-    const since = new Date(`${addDays(monday, -ACTIVE_WINDOW_DAYS - 1)}T00:00:00Z`);
-    const history = await loadProgressHistory(students.map(student => student.id), since);
-    const windowStart = addDays(sunday, -ACTIVE_WINDOW_DAYS + 1);
-    const active = students.filter(student => [
-        ...history.practiceAttempts.get(student.id)!,
-        ...history.puzzleAttempts.get(student.id)!,
-        ...history.playSessions.get(student.id)!,
-    ].some(item => {
-        const day = sofiaDay(item.createdAt);
-        return day >= windowStart && day <= sunday;
-    }));
-    const groups = formGroups(active.map(student => ({ ...student, tier: tiers.get(student.id) ?? "WOOD" as LeagueTierName })));
-    return groups.map(group => ({
-        tier: group.tier,
-        index: group.index,
-        rows: rankGroup(group.members.map(member => ({ id: member.id, name: member.name, image: member.image, points: pointsFor(member.id, history, sunday) })), group.tier),
+    const students = await prisma.user.findMany({
+        where: { ...clubStudentsWhere(clubId), lichessId: { notIn: excluded } },
+        select: { id: true, name: true, league: { select: { monthlyTier: true } } },
+    });
+    if (!students.length) return [];
+
+    // Sofia midnight is on the previous UTC date. The scorer clips precisely to the local month.
+    const history = await loadProgressHistory(students.map(student => student.id), new Date(`${addDays(monthStart, -1)}T00:00:00Z`));
+    const members = students.map(({ id, name, league }) => ({
+        id, name, tier: league?.monthlyTier ?? "WOOD" as const,
+        ...monthlyLeagueEffort({
+            monthStart, through, practices: history.practices,
+            practiceAttempts: history.practiceAttempts.get(id)!,
+            puzzleAttempts: history.puzzleAttempts.get(id)!,
+            playSessions: history.playSessions.get(id)!,
+        }),
+    })).filter(member => member.points > 0);
+
+    return formGroups(members).map(({ tier, members }) => ({
+        tier,
+        mixed: members.some(member => member.tier !== tier),
+        rows: rankGroup(members, tier),
     }));
 }
 
-// Applies last week's promotions once. Called lazily when leagues are viewed (no scheduled job needed).
-export async function processLastWeek(now = new Date()) {
-    const lastMonday = addDays(weekDays(sofiaDay(now))[0], -7);
-    if (await prisma.leagueWeek.findUnique({ where: { weekStart: lastMonday } })) return;
-    // Claim the week first; if another request already did, it will apply the promotions.
-    try {
-        await prisma.leagueWeek.create({ data: { weekStart: lastMonday } });
-    } catch {
-        return;
-    }
-    try {
+async function finishLeagueMonths(currentMonth: string, now: Date) {
+    if (currentMonth <= FIRST_LEAGUE_MONTH) return;
+    const last = await prisma.leagueMonth.findFirst({ orderBy: { monthStart: "desc" } });
+    for (let monthStart = last ? nextLeagueMonth(last.monthStart) : FIRST_LEAGUE_MONTH;
+        monthStart < currentMonth; monthStart = nextLeagueMonth(monthStart)) {
         const clubs = await prisma.club.findMany({ select: { id: true } });
-        const groups = (await Promise.all(clubs.map(club => weekGroups(lastMonday, club.id)))).flat();
-        // A child's tier is part of their shared progress: promote once even when they win in two clubs.
-        const promoted = [...new Map(groups.flatMap(group => group.rows.filter(row => row.promotes).map(row => [row.id, { id: row.id, tier: nextTier(group.tier) }] as const))).values()];
-        for (const { id, tier } of promoted) {
-            await prisma.leagueMembership.upsert({ where: { userId: id }, update: { tier }, create: { userId: id, tier } });
-        }
-        await prisma.leagueWeek.update({ where: { weekStart: lastMonday }, data: { promoted: promoted.length } });
-    } catch (error) {
-        // Release the claim so the next visit tries again.
-        await prisma.leagueWeek.delete({ where: { weekStart: lastMonday } }).catch(() => undefined);
-        throw error;
+        const groups = (await Promise.all(clubs.map(club => monthGroups(monthStart, club.id, now)))).flat();
+        const promoted = new Map(groups.flatMap(group => group.rows.filter(row => row.promotes)
+            .map(row => [row.id, nextTier(row.tier)] as const)));
+
+        // Claim and award in one transaction. A failure retries the whole month; multi-club students move once.
+        await prisma.$transaction(async tx => {
+            const claim = await tx.leagueMonth.createMany({ data: { monthStart, promoted: promoted.size }, skipDuplicates: true });
+            if (!claim.count) return;
+            for (const [userId, monthlyTier] of promoted) {
+                await tx.leagueMembership.upsert({ where: { userId }, update: { monthlyTier }, create: { userId, monthlyTier } });
+            }
+        }, { timeout: 15_000 });
     }
 }
 
-export async function currentLeagueGroups(clubId: string | null, now = new Date()): Promise<{ monday: string; sunday: string; groups: LeagueGroup[] }> {
-    await processLastWeek(now);
-    const monday = weekDays(sofiaDay(now))[0];
-    return { monday, sunday: addDays(monday, 6), groups: await weekGroups(monday, clubId) };
+export async function currentLeagueGroups(clubId: string | null, now = new Date()) {
+    const monthStart = leagueMonthStart(sofiaDay(now));
+    const monthEnd = addDays(nextLeagueMonth(monthStart), -1);
+    if (!clubId || monthStart < FIRST_LEAGUE_MONTH) return { monthStart, monthEnd, groups: [] };
+    await finishLeagueMonths(monthStart, now);
+    return { monthStart, monthEnd, groups: await monthGroups(monthStart, clubId, now) };
 }
