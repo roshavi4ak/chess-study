@@ -8,9 +8,10 @@ import { scoreQuizQuestions, VISUAL_QUIZ_QUESTIONS, type QuizQuestion } from "@/
 import { isVisualQuizLevel, VISUAL_QUIZ_LEVELS, type VisualQuizLevel } from "@/lib/visualQuizLevels";
 import VisualQuizBoard from "@/components/VisualQuizBoard";
 
-export default function VisualQuiz({ assignedLevel, assignmentId, tracked = false, guestRounds }: {
+export default function VisualQuiz({ assignedLevel, assignmentId, tracked = false, guestRounds, homeworkHref = "/homework" }: {
     assignedLevel?: VisualQuizLevel;
     assignmentId?: string;
+    homeworkHref?: string;
     tracked?: boolean;
     guestRounds?: Record<VisualQuizLevel, QuizQuestion[][]>;
 }) {
@@ -135,7 +136,7 @@ export default function VisualQuiz({ assignedLevel, assignmentId, tracked = fals
                     <p role="status">{pending ? t("saving") : saveStatus ? t(saveStatus) : ""}</p>
                     <div className="flex flex-wrap items-center gap-4">
                         {saveStatus === "failed" && <button type="button" className={buttonClass} onClick={save}>{t("retrySave")}</button>}
-                        {assignmentId ? <Link href="/dashboard" className="font-medium text-indigo-700 hover:underline dark:text-indigo-300">{t("homework")}</Link> : <button type="button" className={buttonClass} disabled={pending} onClick={replay}>{t(tracked || guestRoundSet ? "anotherRound" : "playAgain")}</button>}
+                        {assignmentId ? <Link href={homeworkHref} prefetch={false} className="font-medium text-indigo-700 hover:underline dark:text-indigo-300">{t("homework")}</Link> : <button type="button" className={buttonClass} disabled={pending} onClick={replay}>{t(tracked || guestRoundSet ? "anotherRound" : "playAgain")}</button>}
                     </div>
                 </div>
             ) : (

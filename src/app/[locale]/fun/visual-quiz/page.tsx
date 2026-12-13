@@ -17,7 +17,7 @@ export default async function VisualQuizPage({ searchParams }: { searchParams: P
                 <Link href="/fun" className="text-sm font-medium text-indigo-700 hover:underline dark:text-indigo-300">{t("back")}</Link>
             </header>
             <VisualQuiz key={`${assignedLevel}:${assignmentId}:${tracked}`} assignedLevel={assignedLevel} assignmentId={assignmentId}
-                tracked={tracked} guestRounds={tracked ? undefined : guestQuizRounds()} />
+                tracked={tracked} guestRounds={tracked ? undefined : guestQuizRounds()} homeworkHref={session?.user?.role === "COACH" ? "/dashboard" : "/homework"} />
         </main>
     );
 }

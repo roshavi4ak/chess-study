@@ -10,12 +10,12 @@ import { sofiaDay } from "@/lib/reviewSchedule";
 
 const UUID = /^[0-9a-f]{8}-(?:[0-9a-f]{4}-){3}[0-9a-f]{12}$/;
 
-async function findQuizAssignment(id: string, userId: string, clubId: string | null | undefined) {
-    if (!clubId || typeof id !== "string" || !/^[a-zA-Z0-9_-]{1,100}$/.test(id)) return null;
+async function findQuizAssignment(id: string, userId: string) {
+    if (typeof id !== "string" || !/^[a-zA-Z0-9_-]{1,100}$/.test(id)) return null;
     return prisma.assignment.findFirst({
-        where: { id, clubId, kind: "ACTIVITY", OR: [{ studentId: userId }, { studentId: null }],
+        where: { id, club: { memberships: { some: { userId } } }, kind: "ACTIVITY", OR: [{ studentId: userId }, { studentId: null }],
             dueOn: { gte: new Date(`${sofiaDay(new Date())}T00:00:00Z`) } },
-        select: { tag: true, quizMix: true },
+        select: { clubId: true, tag: true, quizMix: true },
     });
 }
 
@@ -23,7 +23,7 @@ export async function startVisualQuiz(level: string, requestId: string, assignme
     const user = (await auth())?.user;
     if (!user?.id) return { status: "signed-out" } as const;
     if (!isVisualQuizLevel(level) || typeof requestId !== "string" || !UUID.test(requestId)) throw new Error("Invalid quiz round");
-    const assignment = assignmentId ? await findQuizAssignment(assignmentId, user.id, user.clubId) : null;
+    const assignment = assignmentId ? await findQuizAssignment(assignmentId, user.id) : null;
     const mix = assignment?.tag === MIXED_QUIZ_TAG ? readQuizMix(assignment.quizMix) : undefined;
     if (assignmentId && !mix && assignment?.tag !== `quiz:${level}`) {
         return { status: "unavailable" } as const;
@@ -31,7 +31,7 @@ export async function startVisualQuiz(level: string, requestId: string, assignme
     const [{ beginQuizRound }, { quizBankQuestion }] = await Promise.all([import("@/lib/visualQuizHistory"), import("@/lib/visualQuizBank")]);
     const context = assignmentId ? `homework:${assignmentId}:${mix?.revision ?? level}` : `practice:${requestId}`;
     const roundLevel = mix ? null : level;
-    const round = await beginQuizRound(user.id, context, roundLevel, user.clubId, mix?.sections);
+    const round = await beginQuizRound(user.id, context, roundLevel, assignment?.clubId ?? user.clubId, mix?.sections);
     if (!round) return { status: "reserved" } as const;
     const questions = round.questionIds.map(id => quizBankQuestion(id));
     if (round.level !== roundLevel || questions.some(question => !question)) throw new Error("Quiz round is unavailable");
@@ -47,7 +47,7 @@ export async function finishVisualQuiz(roundId: string, answers: number[]) {
     const [context, assignmentId, revision] = round.context.split(":");
     let key: string;
     if (context === "homework") {
-        const assignment = await findQuizAssignment(assignmentId, user.id, user.clubId);
+        const assignment = await findQuizAssignment(assignmentId, user.id);
         const mix = assignment?.tag === MIXED_QUIZ_TAG ? readQuizMix(assignment.quizMix) : undefined;
         if (mix && round.level === null && mix.revision === revision) key = `${MIXED_QUIZ_TAG}:${assignmentId}:${revision}`;
         else if (isVisualQuizLevel(round.level) && assignment?.tag === `quiz:${round.level}`) key = `quiz:${round.level}:${assignmentId}`;

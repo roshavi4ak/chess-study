@@ -76,6 +76,7 @@ function revalidateHomework() {
     revalidatePath("/[locale]/coach/students/[id]", "page");
     revalidatePath("/[locale]/coach/dashboard", "page");
     revalidatePath("/[locale]/dashboard", "page");
+    revalidatePath("/[locale]/homework", "page");
 }
 
 export async function getAssignmentForEdit(id: string) {
@@ -103,8 +104,7 @@ export async function deleteAssignment(id: string) {
     const assignment = await prisma.assignment.findUnique({ where: { id } });
     if (!assignment || assignment.coachId !== coachId || assignment.clubId !== clubId) throw new Error("Unauthorized or not found");
     await prisma.assignment.delete({ where: { id } });
-    revalidatePath("/[locale]/coach/assignments", "page");
-    revalidatePath("/[locale]/coach/students/[id]", "page");
+    revalidateHomework();
 }
 
 export interface StudentOverview {

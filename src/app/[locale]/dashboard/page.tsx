@@ -49,7 +49,7 @@ export default function Dashboard() {
                     {t("title")}
                 </h1>
                 <div className="mt-4 max-w-2xl sm:mt-6">
-                    <DailyMission />
+                    <DailyMission showHomeworkLink={session.user.role === "STUDENT"} />
                 </div>
                 <div className="mt-6">
                     <p className="text-lg text-gray-700 dark:text-gray-300">

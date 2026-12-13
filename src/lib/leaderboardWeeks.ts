@@ -22,8 +22,8 @@ function calendarParts(date: Date) {
     };
 }
 
-// Monday midnight in Sofia, independent of the server's timezone.
-function mondayMidnight(calendarDate: Date) {
+// Convert a UTC calendar date to midnight in Sofia.
+export function sofiaMidnight(calendarDate: Date) {
     const parts = calendarParts(calendarDate);
     const localTime = Date.UTC(parts.year, parts.month - 1, parts.day,
         parts.hour, parts.minute, parts.second);
@@ -50,8 +50,8 @@ export function getLeaderboardWeek(now = new Date(), weeksAgo = 0) {
     sunday.setUTCDate(sunday.getUTCDate() - 1);
 
     return {
-        startDate: mondayMidnight(monday),
-        endDate: mondayMidnight(nextMonday), // Exclusive boundary.
+        startDate: sofiaMidnight(monday),
+        endDate: sofiaMidnight(nextMonday), // Exclusive boundary.
         dateRange: { start: dateLabel(monday), end: dateLabel(sunday) },
     };
 }

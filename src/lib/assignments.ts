@@ -56,32 +56,35 @@ export function getAssignmentProgress(
     puzzleAttempts: PuzzleAttemptRecord[],
     today: string,
     playSessions: PlaySessionRecord[] = [],
+    before?: Date,
 ): AssignmentProgress {
     const since = assignment.createdAt.getTime();
+    const until = before?.getTime() ?? Infinity;
+    const inWindow = ({ createdAt }: { createdAt: Date }) => createdAt.getTime() >= since && createdAt.getTime() < until;
     let done = 0;
     if (assignment.kind === "PRACTICE") {
         const lines = new Set(practiceAttempts
-            .filter(attempt => attempt.practiceId === assignment.practiceId && isCompletion(attempt.status) && attempt.createdAt.getTime() >= since)
+            .filter(attempt => attempt.practiceId === assignment.practiceId && isCompletion(attempt.status) && inWindow(attempt))
             .map(attempt => attempt.nodeId));
         done = lines.size;
     } else if (assignment.kind === "LEVEL") {
-        done = playSessions.some(session => session.kind === "LEVEL_TEST" && session.won && session.key === levelKey(assignment.tag ?? "") && session.createdAt.getTime() >= since) ? 1 : 0;
+        done = playSessions.some(session => session.kind === "LEVEL_TEST" && session.won && session.key === levelKey(assignment.tag ?? "") && inWindow(session)) ? 1 : 0;
     } else if (assignment.kind === "ACTIVITY") {
         const quiz = isVisualQuizTag(assignment.tag);
         const mixedKey = assignment.quizMix && `${MIXED_QUIZ_TAG}:${assignment.id}:${assignment.quizMix.revision}`;
-        done = playSessions.filter(session => session.createdAt.getTime() >= since && (quiz
+        done = playSessions.filter(session => inWindow(session) && (quiz
             ? session.kind === "VISUAL_QUIZ" && (assignment.tag === MIXED_QUIZ_TAG ? session.key === mixedKey : session.key === `${assignment.tag}:${assignment.id}` || session.key === assignment.tag)
             : session.kind === assignment.tag)).length;
     } else {
         done = puzzleAttempts
-            .filter(attempt => assignment.tag && attempt.tags.includes(assignment.tag) && attempt.createdAt.getTime() >= since)
+            .filter(attempt => assignment.tag && attempt.tags.includes(assignment.tag) && inWindow(attempt))
             .length;
     }
     const complete = done >= assignment.target;
     return { ...assignment, done: Math.min(done, assignment.target), complete, overdue: !complete && assignment.dueOn < today };
 }
 
-// Children see homework until its due day has passed; finished or not, old homework then disappears for them.
+// The daily mission only shows homework whose deadline has not passed.
 export function isVisibleToStudent(assignment: AssignmentRecord, today: string) {
     return assignment.dueOn >= today;
 }

@@ -5,9 +5,7 @@ import { useLocale, useTranslations } from "next-intl";
 import { Link } from "@/i18n/navigation";
 import { CheckCircle2, GraduationCap, Puzzle, Repeat, Sparkles, Star } from "lucide-react";
 import { getDailyMission, type MissionView as Mission } from "@/app/actions/mission";
-import { homeworkActivityHref, isHomeworkActivity } from "@/lib/assignments";
-import { quizQuestionCount } from "@/lib/visualQuizLevels";
-import { findCurriculumLevel } from "@/lib/curriculum";
+import { useHomeworkAssignment } from "./useHomeworkAssignment";
 
 function ProgressBar({ done, total }: { done: number; total: number }) {
     return (
@@ -36,11 +34,11 @@ function Task({ icon, title, done, total, children }: { icon: React.ReactNode; t
     );
 }
 
-export default function DailyMission() {
+export default function DailyMission({ showHomeworkLink }: { showHomeworkLink: boolean }) {
     const t = useTranslations("Mission");
     const tCategories = useTranslations("PuzzleCategories");
-    const tLevels = useTranslations("Levels");
-    const tHomework = useTranslations("CoachHomework");
+    const tStudent = useTranslations("StudentHomework");
+    const describeHomework = useHomeworkAssignment();
     const locale = useLocale();
     const [mission, setMission] = useState<Mission | null>(null);
     const [failed, setFailed] = useState(false);
@@ -61,10 +59,6 @@ export default function DailyMission() {
     const tag = puzzles.tag;
     const themeName = (item: string) => tCategories.has(item) ? tCategories(item) : item;
     const tagName = tag ? themeName(tag) : null;
-    const levelName = (id: string | null) => {
-        const level = id ? findCurriculumLevel(id) : undefined;
-        return level ? tLevels("levelName", { group: tLevels(`group_${level.group}`), number: level.number }) : "";
-    };
     const weekdayFormatter = new Intl.DateTimeFormat(locale, { weekday: "short", timeZone: "UTC" });
     const dueFormatter = new Intl.DateTimeFormat(locale, { weekday: "long", day: "numeric", month: "long", timeZone: "UTC" });
 
@@ -72,39 +66,41 @@ export default function DailyMission() {
     const hasPendingHomework = homework.length > 0 && !homework[0].complete;
     const homeworkSection = homework.length > 0 && (
         <div className="space-y-4">
-            <div className="flex items-center gap-2">
-                <GraduationCap className="h-6 w-6 text-indigo-600 dark:text-indigo-400" />
-                <h2 className="text-xl font-bold text-gray-900 dark:text-white">{t("homeworkTitle")}</h2>
+            <div className="flex flex-wrap items-center justify-between gap-2">
+                <h2 className="flex items-center gap-2 text-xl font-bold text-gray-900 dark:text-white">
+                    <GraduationCap className="h-6 w-6 text-indigo-600 dark:text-indigo-400" />
+                    {t("homeworkTitle")}
+                </h2>
+                {showHomeworkLink && (
+                    <Link href="/homework" prefetch={false} className="text-sm font-semibold text-indigo-700 hover:underline dark:text-indigo-300">
+                        {tStudent("viewHomework")}
+                    </Link>
+                )}
             </div>
             <ul className="space-y-5">
-                {homework.map(item => (
-                    <Task
-                        key={item.id}
-                        icon={item.kind === "PRACTICE" ? <Repeat className="h-6 w-6" /> : item.kind === "LEVEL" ? <GraduationCap className="h-6 w-6" /> : <Puzzle className="h-6 w-6" />}
-                        title={item.kind === "PRACTICE"
-                            ? t("homeworkPractice", { count: item.target, practice: item.practiceName ?? "" })
-                            : item.kind === "LEVEL"
-                                ? t("homeworkLevel", { level: levelName(item.tag) })
-                                : item.kind === "ACTIVITY"
-                                    ? item.quizMix ? tHomework("quizGoal", { count: quizQuestionCount(item.quizMix.sections) }) : tHomework("activityGoal", { count: item.target, activity: tHomework(`activity_${item.tag}`) })
-                                : t("homeworkPuzzles", { count: item.target, theme: item.tag ? themeName(item.tag) : "" })}
-                        done={item.done}
-                        total={item.target}
-                    >
-                        <p className="text-sm text-gray-500 dark:text-gray-400">{t("homeworkDue", { date: dueFormatter.format(new Date(`${item.dueOn}T00:00:00Z`)) })}</p>
-                        {item.note && <p className="text-sm italic text-gray-700 dark:text-gray-300">“{item.note}”</p>}
-                        {!item.complete && (
-                            <Link
-                                href={item.kind === "PRACTICE" ? `/practices/${item.practiceId}` : item.kind === "LEVEL" ? "/levels" : item.kind === "ACTIVITY" && isHomeworkActivity(item.tag)
-                                    ? homeworkActivityHref(item.tag, item.id)
-                                    : `/puzzles/play?tag=${encodeURIComponent(item.tag ?? "")}`}
-                                className="inline-block px-3 py-1.5 rounded-lg bg-indigo-600 text-white text-sm font-medium hover:bg-indigo-700"
-                            >
-                                {t("start")}
-                            </Link>
-                        )}
-                    </Task>
-                ))}
+                {homework.map(item => {
+                    const { title, href } = describeHomework(item);
+                    return (
+                        <Task
+                            key={item.id}
+                            icon={item.kind === "PRACTICE" ? <Repeat className="h-6 w-6" /> : item.kind === "LEVEL" ? <GraduationCap className="h-6 w-6" /> : <Puzzle className="h-6 w-6" />}
+                            title={title}
+                            done={item.done}
+                            total={item.target}
+                        >
+                            <p className="text-sm text-gray-500 dark:text-gray-400">{t("homeworkDue", { date: dueFormatter.format(new Date(`${item.dueOn}T00:00:00Z`)) })}</p>
+                            {item.note && <p className="text-sm italic text-gray-700 dark:text-gray-300">“{item.note}”</p>}
+                            {!item.complete && href && (
+                                <Link
+                                    href={href}
+                                    className="inline-block px-3 py-1.5 rounded-lg bg-indigo-600 text-white text-sm font-medium hover:bg-indigo-700"
+                                >
+                                    {t("start")}
+                                </Link>
+                            )}
+                        </Task>
+                    );
+                })}
             </ul>
         </div>
     );

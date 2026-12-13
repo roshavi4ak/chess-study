@@ -63,6 +63,7 @@ export default function Navbar() {
     const navLink = (href: string, label: string, section = href) => (
         <Link
             href={href}
+            prefetch={href === "/homework" ? false : undefined}
             className={cn(controlClass, inSection(section) ? activeClass : inactiveClass)}
             aria-current={pathname === href ? "page" : undefined}
             onNavigate={closeMenus}
@@ -91,6 +92,7 @@ export default function Navbar() {
                 <div id={menuId} className={cn("min-w-0 basis-full flex-col pb-3 lg:flex lg:flex-1 lg:flex-row lg:items-center lg:justify-between lg:gap-4 lg:pb-0", mobileOpen ? "flex" : "hidden")}>
                     <ul className="space-y-1 lg:flex lg:items-center lg:gap-1 lg:space-y-0 lg:whitespace-nowrap">
                         <li>{navLink(session ? "/dashboard" : "/", t("home"))}</li>
+                        {session?.user?.role === "STUDENT" && <li>{navLink("/homework", t("homework"))}</li>}
                         {session ? groups.map(({ label, links }) => {
                             const expanded = openGroup === label;
                             const active = links.some(({ href }) => inSection(href));

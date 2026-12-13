@@ -25,7 +25,7 @@ export function isVisualQuizLevel(value: unknown): value is VisualQuizLevel {
     return VISUAL_QUIZ_LEVELS.some(level => level === value);
 }
 
-export function isVisualQuizTag(tag: string | null | undefined) {
+export function isVisualQuizTag(tag: string | null | undefined): tag is typeof MIXED_QUIZ_TAG | `quiz:${VisualQuizLevel}` {
     return tag === MIXED_QUIZ_TAG || !!tag?.startsWith("quiz:") && isVisualQuizLevel(tag.slice(5));
 }
 

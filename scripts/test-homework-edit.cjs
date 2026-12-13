@@ -85,7 +85,10 @@ test('rescheduling preserves identity, assignment time and completed work and re
     const progress = getAssignmentProgress({ ...row, dueOn: '2099-11-15' }, [{ practiceId: 'italian', nodeId: 'line', status: 'COMPLETED', createdAt: new Date('2026-10-02') }], [], '2099-11-10');
     assert.equal(progress.done, 1);
     assert.equal(progress.overdue, false);
-    assert.equal(invalidations.length, 4);
+    assert.deepEqual(invalidations, [
+        "/[locale]/coach/assignments", "/[locale]/coach/students/[id]",
+        "/[locale]/coach/dashboard", "/[locale]/dashboard", "/[locale]/homework",
+    ]);
 });
 test('edit access and writes reject foreign coaches, clubs and unknown assignments', async () => {
     for (const override of [{ coachId: 'other' }, { clubId: 'other' }, { id: 'other' }]) {
