@@ -18,7 +18,7 @@ const monthFormat = (locale: string) => new Intl.DateTimeFormat(locale, { month:
 export default async function HomeworkPage() {
     const [viewer, locale, t] = await Promise.all([getViewer(), getLocale(), getTranslations("StudentHomework")]);
     if (!viewer) return redirect({ href: "/", locale });
-    if (viewer.role !== "STUDENT") return redirect({ href: "/coach/assignments", locale });
+    if (viewer.role === "COACH") return redirect({ href: "/coach/assignments", locale });
 
     const today = sofiaDay(new Date());
     const { items, clubs } = await loadStudentHomework(viewer.id, today);

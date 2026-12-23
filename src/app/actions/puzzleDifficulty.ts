@@ -3,7 +3,7 @@
 import { auth } from "@/auth";
 import { prisma } from "@/lib/db";
 import { revalidatePath } from "next/cache";
-import { isPuzzleDifficulty, puzzleDifficulty, puzzleRatingRange, type PuzzleDifficultyView } from "@/lib/puzzleDifficulty";
+import { difficultyRange, isPuzzleDifficulty, puzzleDifficulty, puzzleRatingRange, storedPuzzleDifficulty, type PuzzleDifficultyView } from "@/lib/puzzleDifficulty";
 
 type Result = { view: PuzzleDifficultyView } | { error: "unauthorized" | "notFound" | "invalid" | "locked" | "saveFailed" };
 
@@ -43,9 +43,8 @@ export async function savePuzzleDifficulty(input: unknown, studentId?: string): 
             if (!viewer.coach && Object.keys(value).some(key => key !== "preferredOffset")) return { error: "invalid" } as const;
             const next = viewer.coach ? value : { ...current, preferredOffset: value.preferredOffset };
             if (!isPuzzleDifficulty(next)) return { error: "invalid" } as const;
-            const settings = puzzleDifficulty(next);
-            await database.user.update({ where: { id: viewer.id }, data: { puzzleDifficulty: { ...settings } } });
-            return { view: { ...puzzleRatingRange(user.ratingPuzzle, settings), canEditLimits: viewer.coach } };
+            await database.user.update({ where: { id: viewer.id }, data: { puzzleDifficulty: storedPuzzleDifficulty(next) } });
+            return { view: { ...difficultyRange(user.ratingPuzzle, next), canEditLimits: viewer.coach } };
         });
         if ("view" in result) {
             revalidatePath("/[locale]/puzzles", "page");

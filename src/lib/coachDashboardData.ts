@@ -40,17 +40,28 @@ export async function loadDashboardTeams(clubId: string): Promise<DashboardTeam[
 
 export function dashboardActivityQuery(filters: DashboardFilters, studentIds: string[], clubId: string, labels: Partial<Record<ActivityKind, string>> = {}, now = new Date()) {
     const since = filters.period === "all" ? null : new Date(now.getTime() - Number(filters.period) * 86_400_000);
-    const scope = studentIds.length ? Prisma.sql`a."userId" IN (${Prisma.join(studentIds)})` : Prisma.sql`FALSE`;
     const date = since ? Prisma.sql`AND activity."createdAt" >= ${since}` : Prisma.empty;
     const kinds = Object.entries(labels).filter(([, label]) => label.toLocaleLowerCase().includes(filters.q.toLocaleLowerCase())).map(([kind]) => kind);
     const search = filters.q ? Prisma.sql`AND (
         strpos(lower(concat_ws(' ', "activityName", subject, u.name, kind, page)), lower(${filters.q})) > 0
         ${kinds.length ? Prisma.sql`OR kind IN (${Prisma.join(kinds)})` : Prisma.empty}
     )` : Prisma.empty;
-    // Apply the authorized roster to each source before merging and paginating.
     return Prisma.sql`
         SELECT activity.*, u.name AS "studentName"
-        FROM (
+        FROM (${studentActivityRows(studentIds, clubId, now)}) activity JOIN "User" u ON u.id = activity."userId"
+        WHERE u.role = 'STUDENT' AND EXISTS (
+            SELECT 1 FROM "ClubMembership" m WHERE m."userId" = u.id AND m."clubId" = ${clubId}
+        ) ${date} ${search}
+            ${filters.activity === "all" ? Prisma.empty : Prisma.sql`AND kind = ${filters.activity}`}
+            ${filters.result === "all" ? Prisma.empty : Prisma.sql`AND status = ${filters.result}`}
+    `;
+}
+
+// Callers authorize studentIds before requesting details from any source.
+export function studentActivityRows(studentIds: string[], clubId: string | null, now: Date) {
+    const scope = studentIds.length ? Prisma.sql`a."userId" IN (${Prisma.join(studentIds)})` : Prisma.sql`FALSE`;
+    // Apply the authorized roster to each source before merging and paginating.
+    return Prisma.sql`
             SELECT a.id, CASE WHEN a."isReview" THEN 'puzzleReview' ELSE 'puzzle' END AS kind,
                 a."userId", p.name AS subject, p.name AS "activityName",
                 p.rating, NULL::integer AS score, CASE WHEN a.success THEN 'solved' ELSE 'failed' END AS status,
@@ -112,12 +123,6 @@ export function dashboardActivityQuery(filters: DashboardFilters, studentIds: st
             LEFT JOIN "Practice" p ON a.page = '/practices' AND a.subject = p.id
             LEFT JOIN "Puzzle" z ON a.page = '/puzzles' AND a.subject = z.name
             WHERE ${scope}
-        ) activity JOIN "User" u ON u.id = activity."userId"
-        WHERE u.role = 'STUDENT' AND EXISTS (
-            SELECT 1 FROM "ClubMembership" m WHERE m."userId" = u.id AND m."clubId" = ${clubId}
-        ) ${date} ${search}
-            ${filters.activity === "all" ? Prisma.empty : Prisma.sql`AND kind = ${filters.activity}`}
-            ${filters.result === "all" ? Prisma.empty : Prisma.sql`AND status = ${filters.result}`}
     `;
 }
 

@@ -38,9 +38,12 @@
         "subtitle": "Master the game with puzzles, openings, and play.",
         "tryPuzzle": "Try a Puzzle",
         "login": "Login with Lichess",
-        "dashboard": "Dashboard"
+        "dashboard": "Dashboard",
+        "hello": "Hi! Will you play with us?"
     },
     "Navigation": {
+        "family": "Family",
+        "parentDashboard": "Parents",
         "mainNavigation": "Main navigation",
         "menu": "Menu",
         "language": "Language",
@@ -62,8 +65,10 @@
         "watchGame": "Watch game"
     },
     "Role": {
-        "coach": "Coach",
-        "student": "Student"
+        "coach": "Teacher",
+        "student": "Student",
+        "parent": "Parent",
+        "teacherPending": "Teacher approval pending"
     },
     "Dashboard": {
         "title": "Dashboard",
@@ -101,6 +106,73 @@
         "homeworkLevel": "Pass the {level} test",
         "puzzleReviewTask": "Remember tricky puzzles",
         "puzzleReviewReason": "A short, unrated review of positions you met before."
+    },
+    "Family": {
+        "parentTitle": "Parent dashboard",
+        "studentTitle": "Family connections",
+        "signInIntro": "Sign in with your own Lichess account. If you’re new, choose Parent during setup. Link to your child to see their homework progress and recent activity.",
+        "signIn": "Continue with Lichess",
+        "parentIntro": "See homework progress, recent activities and when each linked student was last active.",
+        "studentIntro": "A connected parent can see your current and past homework progress and recent ChessStudy activity. You can remove a connection at any time.",
+        "children": "Your children",
+        "parents": "Connected parents",
+        "noConnections": "No family connections yet.",
+        "refresh": "Refresh connections",
+        "unnamedAccount": "Unnamed account",
+        "active": "Connected",
+        "confirmRequest": "Review this request before sharing progress.",
+        "waitingForApproval": "Waiting for approval",
+        "viewProgress": "View progress",
+        "approve": "Approve sharing",
+        "remove": "Remove connection",
+        "cancelRequest": "Cancel request",
+        "createCode": "Share an invitation code",
+        "codeIntro": "Share a code privately with your parent or child. It expires after 24 hours and can be used once. Return here to approve their request.",
+        "replaceCode": "Replace code",
+        "generateCode": "Generate code",
+        "cancelCode": "Cancel code",
+        "codeCancelled": "Invitation code cancelled.",
+        "shareCode": "Send this code to your parent or child.",
+        "copy": "Copy code",
+        "copied": "Copied",
+        "enterCode": "Use an invitation code",
+        "requestIntro": "Paste the code your parent or child gave you. They’ll need to approve the request.",
+        "codeLabel": "Family invitation code",
+        "sendRequest": "Send request",
+        "invalidCode": "This code is unavailable. Ask your parent or child to generate a new one.",
+        "requestSent": "Code used. Check your connections above for the request.",
+        "unavailable": "This connection or action is unavailable.",
+        "connected": "Family connection approved.",
+        "removed": "Family connection removed.",
+        "backToFamily": "Back to family",
+        "lastActive": "Last recorded activity · {date}",
+        "noActivity": "No activity recorded yet",
+        "homework": "Homework",
+        "currentHomework": "Current assignments",
+        "pastHomework": "Past assignments",
+        "noCurrentHomework": "There are no current assignments.",
+        "homeworkComplete": "Completed",
+        "homeworkLate": "Completed late",
+        "homeworkOverdue": "Overdue",
+        "homeworkInProgress": "In progress",
+        "homeworkNotStarted": "Not started",
+        "due": "Due {date}",
+        "recentActivity": "Recent activity",
+        "activityTimeZone": "Showing up to 30 activities. Times are shown in Sofia time.",
+        "otherActivity": "Other activity",
+        "adminTitle": "Manage family connections",
+        "adminIntro": "Find a parent account and a student account by name or Lichess username. Connecting them gives the parent access to the student’s progress immediately.",
+        "backToClubs": "Back to club administration",
+        "findParent": "Find a parent",
+        "findStudent": "Find a student",
+        "search": "Search",
+        "parentAccount": "Parent account",
+        "studentAccount": "Student account",
+        "chooseParent": "Select a parent",
+        "chooseStudent": "Select a student",
+        "connect": "Connect accounts",
+        "connections": "Family connections",
+        "refineSearch": "Showing the 50 newest matches. Refine your search to see other connections."
     },
     "StudentHomework": {
         "title": "Homework",
@@ -439,7 +511,7 @@
         "duelIntro": "Challenge one friend: you get a code to show them, and you both race for 2 minutes.",
         "startDuelButton": "Start a duel",
         "hostRace": "Host a club race on the projector",
-        "coachOnly": "Only coaches can host a club race.",
+        "coachOnly": "A teacher can host a race for their club. Parents can host in the Parents club.",
         "difficulty": "Difficulty",
         "level_easy": "Easy",
         "level_medium": "Medium",
@@ -523,7 +595,7 @@
         "tiebreakTriesShort": "Ties: fewer tries win.",
         "finishConfirm": "Finish the contest for everyone now?",
         "finishNow": "Finish now",
-        "coachOnly": "Only coaches can host a contest.",
+        "coachOnly": "A teacher can host a contest for their club. Parents can host in the Parents club.",
         "hostTitle": "Host a contest",
         "back": "Races",
         "hostIntro": "Every child gets the same puzzles, easiest first. A puzzle counts only when it is solved without a wrong move. Children can retry after a mistake; every wrong move and every try is recorded for you.",
@@ -796,7 +868,11 @@
         "topic_queen-3": "Queen sacrifice and removing the defender",
         "topic_king-1": "Mixed tactics, harder each time",
         "practiceStats": "{correct} without help · {helped} with help",
-        "practiceStop": "Stop practising"
+        "practiceStop": "Stop practising",
+        "signIn": "Sign in to see your level and take the tests.",
+        "signInButton": "Sign in with Lichess",
+        "loadError": "Your level could not be loaded.",
+        "reload": "Try again"
     },
     "WhyQuestion": {
         "right": "Right!",
@@ -1273,6 +1349,7 @@
         },
         "pageNames": {
             "/": "Home",
+            "/homework": "Homework",
             "/dashboard": "Student dashboard",
             "/leaderboard": "Leaderboard",
             "/fun": "Training activities",
@@ -1411,11 +1488,18 @@
         "cancel": "Cancel"
     },
     "NameDialog": {
-        "title": "Welcome! Please enter your name",
-        "description": "To help your coach track your progress, please provide your real name.",
+        "title": "Set up your ChessStudy account",
+        "description": "Enter your name and choose how you’ll use ChessStudy.",
+        "name": "Name",
+        "role": "Account role",
+        "student": "Student",
+        "teacher": "Teacher",
+        "parent": "Parent",
+        "teacherHint": "The site owner will review your request for teacher access.",
+        "parentHint": "You’ll join the Parents club, with its own rankings and competitions.",
         "placeholder": "Enter your name",
         "save": "Save and Continue",
-        "error": "Failed to save name. Please try again."
+        "error": "Couldn’t save your account setup. Please try again."
     },
     "LevelExercises": {
         "goalTitle": "Your goal",
@@ -1736,6 +1820,14 @@
             "find": "Tap the black rook that was making the threat.",
             "challenge": "The black rook now attacks our rook on the c-file. Move our rook to a safe square.",
             "takeaway": "After the opponent moves, ask: what is attacked, and how can I keep it safe?"
+        },
+        "discoveredAttack": {
+            "title": "Open the door",
+            "intro": "The rook wants to attack the queen, but our bishop stands in the way like a closed door. Watch the bishop move away with check!",
+            "example": "The door is open! The bishop checks the king and the rook attacks the queen. Black must save the king first.",
+            "find": "Tap the two pieces that are under attack.",
+            "challenge": "Now the knight is the door. Move it away with check so that the rook attacks the queen.",
+            "takeaway": "Look for your own piece that blocks a rook, bishop or queen. If it moves away with a threat, you have two threats at once."
         }
     },
     "Training": {
@@ -2339,7 +2431,7 @@
         "range": "Current rating: {rating}. Puzzle range: {min}–{max}.",
         "target": "Aim for puzzles near {target}.",
         "updates": "This range follows the student’s rating as it changes.",
-        "coachHelp": "Set the lowest and highest puzzle ratings relative to this student’s rating. For example, 0 to 300 means puzzles at their rating or up to 300 points higher.",
+        "coachHelp": "Set the lowest and highest puzzle ratings relative to this student’s rating. For example, −500 to 0 means puzzles up to 500 points easier and never above their rating. We recommend a target of −300: most children then solve more puzzles than they miss.",
         "minOffset": "Lowest rating difference",
         "maxOffset": "Highest rating difference",
         "allowChoice": "Let the student choose a target within these limits",
@@ -2361,7 +2453,8 @@
         "noneInRange": "There are no new puzzles for this topic in your rating range ({min}–{max}). Choose another topic or ask your coach to adjust the limits.",
         "chooseTopic": "Choose another topic",
         "loadPuzzleFailed": "Could not load the next puzzle. Please try again.",
-        "tryAgain": "Find a puzzle with these settings"
+        "tryAgain": "Find a puzzle with these settings",
+        "presetComfortable": "Comfortable (recommended)"
     },
     "SoloChess": {
         "title": "Solo chess",
@@ -2597,6 +2690,7 @@
         "joined": "You are now in {club}!",
         "notFound": "No club has this code. Check it with your coach.",
         "coachCannotJoin": "Coaches are added to a club by the site administrator.",
+        "parentCannotJoin": "Parent accounts belong to the Parents club.",
         "signInToJoin": "Sign in with Lichess to join",
         "inviteTitle": "You are invited to {club}",
         "inviteNotFound": "This invite link is not valid any more. Ask your coach for a new one.",
@@ -2634,7 +2728,10 @@
         "cancel": "Cancel",
         "noCoaches": "No coach yet",
         "accountsTitle": "Accounts",
-        "accountsHint": "New teachers appear after signing in with Lichess once. Choose their role, check every club they belong to, and save. The same role applies in all their clubs.",
+        "accountsHint": "Accounts appear here after their first Lichess sign-in. Choose a role and any applicable clubs, then save.",
+        "parentsClub": "Parents club",
+        "parentClubEnrollment": "Saving moves this account to the Parents club and removes its school memberships and any existing student family links.",
+        "leaveParentClub": "Saving removes this account from the Parents club and disconnects its linked children.",
         "search": "Search by name or Lichess username",
         "applyAccountFilters": "Apply filters",
         "filterByRole": "Filter accounts by role",
@@ -2762,5 +2859,48 @@
         "recommended": "Recommended or forced move",
         "other": "Other move",
         "illegal": "Illegal attempt"
+    },
+    "Mistake": {
+        "skip": "Skip",
+        "watch": "Let’s see what happens…",
+        "quiet": "You don’t lose a piece right away, but there is a stronger move.",
+        "better": "There is a stronger move here. Look again.",
+        "draw": "This move ends the game in a draw. Look for something stronger.",
+        "danger": "Now your king is in danger. Look for something stronger.",
+        "mate": "Checkmate! Your king has nowhere to go.",
+        "lost": "You lose the {piece, select, p {pawn} n {knight} b {bishop} r {rook} q {queen} other {piece}}.",
+        "lostFor": "You lose the {piece, select, p {pawn} n {knight} b {bishop} r {rook} q {queen} other {piece}} for just one {gained, select, p {pawn} n {knight} b {bishop} r {rook} q {queen} other {piece}}.",
+        "lostPartial": "You lose the {piece, select, p {pawn} n {knight} b {bishop} r {rook} q {queen} other {piece}} and win back less.",
+        "tryAgain": "The board is back. Try another move.",
+        "yourTurn": "Your turn. Take your time!",
+        "keepGoing": "Good move! Find the next one."
+    },
+    "Effects": {
+        "title": "Sound and movement",
+        "sound": "Sounds",
+        "motion": "Moving pictures",
+        "readAloud": "Read lessons aloud to me"
+    },
+    "Cheer": {
+        "levelPassed": "You did it! You passed the test!",
+        "levelNotYet": "You learned a lot. Practice a little and try again!",
+        "botBeaten": "What a game! I am proud of you!",
+        "wellPlayed": "Well played! Want to go again?",
+        "caught": "Look again: which squares are safe?",
+        "practice": "Nice training! Your eyes are getting sharper."
+    },
+    "Continue": {
+        "title": "Where to now?",
+        "dayDone": "Today’s tasks are done! What next?",
+        "button": "Continue",
+        "or": "Or choose:",
+        "homework": "Homework",
+        "review": "Remember: {name}",
+        "level": "Your level: {name}",
+        "bot": "Play a game: {name}",
+        "game": "Mini-game: {name}",
+        "endgame": "Win with only a few pieces",
+        "puzzles": "{count, plural, one {Solve one puzzle} other {Solve # puzzles}}",
+        "puzzlesTheme": "{count, plural, one {Solve one puzzle} other {Solve # puzzles}}: {theme}"
     }
 }

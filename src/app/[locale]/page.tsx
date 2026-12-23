@@ -5,6 +5,7 @@ import { signIn, useSession } from 'next-auth/react';
 import { useRouter, useParams } from 'next/navigation';
 import { useEffect } from 'react';
 import { Link } from '@/i18n/navigation';
+import Character from '@/components/Character';
 
 export default function Home() {
   const t = useTranslations('HomePage');
@@ -15,7 +16,7 @@ export default function Home() {
 
   useEffect(() => {
     if (status === 'authenticated') {
-      router.push(`/${locale}/dashboard`);
+      router.replace(`/${locale}/dashboard`);
     }
   }, [status, locale, router]);
 
@@ -59,6 +60,15 @@ export default function Home() {
         <p className="mx-auto mb-7 max-w-2xl text-pretty text-base leading-relaxed text-gray-600 sm:mb-10 sm:text-xl md:text-2xl dark:text-gray-400">
           {t('subtitle')}
         </p>
+
+        <div className="mb-7 flex flex-col items-center gap-4 sm:mb-10">
+          <p className="relative rounded-2xl border border-gray-200 bg-white px-5 py-3 text-lg font-bold text-gray-900 shadow-sm dark:border-gray-700 dark:bg-gray-800 dark:text-white">{t('hello')}</p>
+          <div className="flex items-end justify-center gap-8 sm:gap-12">
+            <Character who="sloth" mood="wave" className="h-20 w-20 sm:h-28 sm:w-28" />
+            <Character who="rook" mood="wave" className="h-24 w-24 sm:h-32 sm:w-32" />
+            <Character who="lion" mood="wave" className="h-20 w-20 sm:h-28 sm:w-28" />
+          </div>
+        </div>
 
         <div className="mx-auto flex max-w-xs flex-col justify-center gap-3 sm:max-w-none sm:flex-row">
           <Link

@@ -123,7 +123,7 @@ export default function RacePage({ params }: { params: Promise<{ code: string }>
                                     <span className="text-sm font-bold text-orange-600">×{state.combo}</span>
                                 </div>
                                 <div className="max-w-[600px]">
-                                    <QuickPuzzleBoard key={`${puzzle.id}-${state.nextIndex}`} fen={puzzle.fen} solution={puzzle.solution}
+                                    <QuickPuzzleBoard quiet key={`${puzzle.id}-${state.nextIndex}`} fen={puzzle.fen} solution={puzzle.solution}
                                         onResult={solved => answer({ index: state.nextIndex, result: solved ? "solved" : "failed" })} />
                                 </div>
                                 <button type="button" disabled={state.skipped} onClick={() => answer({ index: state.nextIndex, result: "skip" })}

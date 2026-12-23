@@ -10,6 +10,7 @@ import { STREAK_STEP, type LadderPuzzle } from "@/lib/puzzleLadder";
 import QuickPuzzleBoard from "@/components/QuickPuzzleBoard";
 import PersonalBestPanel from "@/components/PersonalBestPanel";
 import type { ExerciseReview } from "@/lib/attemptMoves";
+import { ResultCheer } from "@/components/Celebration";
 
 const BATCH = 30;
 
@@ -17,6 +18,7 @@ type Phase = "ready" | "loading" | "playing" | "over";
 
 export default function StreakPage() {
     const t = useTranslations("Fun");
+    const tCheer = useTranslations("Cheer");
     const [bests, setBests] = useState<PersonalBests | null>(null);
     const [phase, setPhase] = useState<Phase>("ready");
     const [puzzles, setPuzzles] = useState<LadderPuzzle[]>([]);
@@ -103,7 +105,7 @@ export default function StreakPage() {
                         <div className="bg-white dark:bg-gray-800 rounded-lg shadow p-6 space-y-4 text-center">
                             {phase === "over" ? (
                                 <>
-                                    <p className="text-5xl">🎉</p>
+                                    <ResultCheer who="sloth" mood={score > 0 ? "cheer" : "comfort"} confetti={!!bests && score > 0 && score >= bests.streak}><p className="font-bold">{tCheer("wellPlayed")}</p></ResultCheer>
                                     <p className="text-2xl font-bold text-gray-900 dark:text-white">{t("streakOver", { score })}</p>
                                     {bests && score > 0 && score >= bests.streak && <p className="text-green-600 dark:text-green-400 font-bold">{t("newBest")}</p>}
                                 </>

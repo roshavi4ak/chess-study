@@ -96,7 +96,15 @@ const PromotionPicker = loadSource('../src/components/PromotionPicker.tsx', {
     '@/hooks/useLegalMoves': legalMoves,
     'react-chessboard': promotionBoard,
 }).default;
+// Sounds, characters and the mistake replay are the real ones; they load their own imports.
+const loadEffects = sourceLoader({ 'react-chessboard': { Chessboard: TestChessboard }, 'next/image': () => null });
+const effects = Object.fromEntries([
+    ...['MistakePlayback', 'Character'].flatMap(name => [`@/components/${name}`, `./${name}`].map(key => [key, loadEffects(`src/components/${name}.tsx`)])),
+    ['@/hooks/useMistakePlayback', loadEffects('src/hooks/useMistakePlayback.ts')],
+    ['@/lib/sounds', loadEffects('src/lib/sounds.ts')],
+]);
 const PuzzleSolver = loadSource('../src/components/PuzzleSolver.tsx', {
+    ...effects,
     '@/lib/attemptMoves': loadSource('../src/lib/attemptMoves.ts', { './puzzleLearning': puzzleLearning }),
     ...common,
     ...learningComponents,
@@ -360,8 +368,7 @@ for (const result of ['hint', 'mistake']) {
         if (result === 'hint') {
             fireEvent.click(screen.getByRole('button', { name: messages.en.PuzzleSolver.showHint }));
         } else {
-            await play('d7d5');
-            await waitFor(() => assert.equal(screen.queryByText(messages.en.PuzzleSolver.incorrectMove) === null, true), { timeout: 2000 });
+            await wrongMove();
         }
         await play('e7e5');
         assert.deepEqual(readHistory(), [{ id: puzzleProps.id, name: puzzleProps.currentPuzzleName, result }]);
@@ -381,9 +388,10 @@ for (const result of ['hint', 'mistake']) {
 
 const boardArrows = () => JSON.parse(screen.getByTestId('board').getAttribute('data-arrows'));
 const expectedArrow = (from, to) => [{ startSquare: from, endSquare: to, color: 'rgba(34, 197, 94, 0.85)' }];
-async function wrongMove() {
+// The board plays a mistake out by itself; a tap skips that.
+async function wrongMove(locale = 'en') {
     await play('d7d5');
-    await waitFor(() => assert.equal(screen.queryByText(messages.en.PuzzleSolver.incorrectMove) === null, true), { timeout: 2000 });
+    await act(async () => fireEvent.click(screen.getAllByRole('button', { name: messages[locale].Mistake.skip })[0]));
 }
 
 for (const locale of ['en', 'bg']) {
@@ -587,13 +595,14 @@ test('review waits for persistence, offers retry after failure, and never naviga
 const microLessons = loadSource('../src/lib/microLessons.ts', {'./puzzleLearning':puzzleLearning});
 function LessonBoard({options}) {
     return React.createElement('div',{'data-testid':'board','data-position':options.position,'data-arrows':JSON.stringify(options.arrows)},
-        ...['a5','h8','d8','d7','e8','a8'].map(square=>React.createElement('button',{key:square,onClick:()=>options.onSquareClick({square})},`square ${square}`)),
+        ...['a5','h8','d8','d7','e8','a8','b8','g8'].map(square=>React.createElement('button',{key:square,onClick:()=>options.onSquareClick({square})},`square ${square}`)),
         ...Object.values(microLessons.MICRO_LESSONS).map(lesson=>React.createElement('button',{key:lesson.answer,onClick:()=>options.onPieceDrop({sourceSquare:lesson.answer.slice(0,2),targetSquare:lesson.answer.slice(2,4)})},lesson.answer)));
 }
 const MicroLesson = loadSource('../src/components/MicroLesson.tsx', {
     '@/lib/microLessons':microLessons, '@/lib/puzzleLearning':puzzleLearning,
     '@/hooks/useLegalMoves':loadSource('../src/hooks/useLegalMoves.ts'),
-    './ReadAloud':loadSource('../src/components/ReadAloud.tsx').default,
+    './ReadAloud':loadEffects('src/components/ReadAloud.tsx').default,
+    './LessonIdeaOverlay':loadEffects('src/components/LessonIdeaOverlay.tsx').default, ...effects,
     'react-chessboard':{Chessboard:LessonBoard},
 }).default;
 for (const locale of ['en','bg']) for (const [id,lesson] of Object.entries(microLessons.MICRO_LESSONS)) {
@@ -643,6 +652,7 @@ test('move exploration handles engine failure and cancels its owned worker on cl
 });
 
 const LevelExerciseBoard = loadSource('../src/components/LevelExerciseBoard.tsx', {
+    ...effects,
     '@/lib/levelExercises':loadSource('../src/lib/levelExercises.ts',{'./curriculum':loadSource('../src/lib/curriculum.ts')}),
     '@/lib/puzzleLearning':puzzleLearning,
     '@/hooks/useLearningAttempt':loadSource('../src/hooks/useLearningAttempt.ts'),

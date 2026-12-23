@@ -5,6 +5,8 @@ import { revalidatePath } from "next/cache";
 import { prisma } from "@/lib/db";
 import { clubStudentsWhere, getViewer, requireCoach, requireCoachOf, requireSiteAdmin } from "@/lib/clubAccess";
 import { cleanClubName, newJoinCode, normalizeJoinCode } from "@/lib/clubCodes";
+import { PARENTS_CLUB_ID } from "@/lib/accountRoles";
+import { moveToParentsClub } from "@/lib/parentClubMembership";
 
 const ADMIN_PAGE = "/[locale]/admin/clubs";
 const CLUB_PAGE = "/[locale]/coach/club";
@@ -35,7 +37,7 @@ export async function joinClub(codeOrLink: string): Promise<JoinClubResult> {
     if (!viewer) return { ok: false, reason: "signIn" };
     const code = normalizeJoinCode(codeOrLink);
     const club = code ? await prisma.club.findUnique({ where: { joinCode: code }, select: { id: true, name: true } }) : null;
-    if (!club) return { ok: false, reason: "notFound" };
+    if (!club || club.id === PARENTS_CLUB_ID) return { ok: false, reason: "notFound" };
     // Coaches are appointed by the site admin, never through an invite link.
     if (viewer.role !== "STUDENT") return { ok: false, reason: "coach" };
     const joined = await prisma.$transaction(async database => {
@@ -58,6 +60,7 @@ export async function joinClub(codeOrLink: string): Promise<JoinClubResult> {
 export async function switchActiveClub(clubId: string) {
     const viewer = await getViewer();
     if (!viewer || typeof clubId !== "string" || !clubId || clubId.length > 200) throw new Error("Unauthorized");
+    if ((viewer.role === "PARENT") !== (clubId === PARENTS_CLUB_ID)) throw new Error("Unknown club");
     await prisma.$transaction(async database => {
         await lockUser(database, viewer.id);
         if (!(await database.clubMembership.findUnique({ where: { userId_clubId: { userId: viewer.id, clubId } } }))) throw new Error("Unknown club");
@@ -131,12 +134,13 @@ export interface AdminClub {
 
 export interface AdminUser extends ClubMember {
     role: Role;
+    teacherRequested: boolean;
     clubIds: string[];
 }
 
 export interface AdminOverview {
     query: string;
-    role: Role | "";
+    role: Role | "TEACHER_REQUEST" | "";
     club: string;
     sort: "coaches-first" | "name-asc" | "name-desc";
     clubs: AdminClub[];
@@ -149,11 +153,12 @@ const USER_LIMIT = 100;
 export async function getAdminOverview(query = "", filters: { role?: string; club?: string; sort?: string } = {}): Promise<AdminOverview> {
     await requireSiteAdmin();
     const search = query.trim().slice(0, 60);
-    const role = filters.role === "COACH" || filters.role === "STUDENT" ? filters.role : "";
+    const role = filters.role === "COACH" || filters.role === "STUDENT" || filters.role === "PARENT" || filters.role === "TEACHER_REQUEST" ? filters.role : "";
     const sort = filters.sort === "name-asc" || filters.sort === "name-desc" ? filters.sort : "coaches-first";
     const memberFields = { id: true, name: true, image: true, lichessId: true } as const;
-    const userFields = { ...memberFields, role: true, memberships: { select: { clubId: true } } } as const;
+    const userFields = { ...memberFields, role: true, teacherRequested: true, memberships: { select: { clubId: true } } } as const;
     const clubs = await prisma.club.findMany({
+        where: { id: { not: PARENTS_CLUB_ID } },
         orderBy: { name: "asc" },
         select: {
             id: true, name: true, joinCode: true,
@@ -161,28 +166,37 @@ export async function getAdminOverview(query = "", filters: { role?: string; clu
             _count: { select: { memberships: { where: { user: { role: "STUDENT" } } } } },
         },
     });
-    const club = filters.club === "none" ? "none" : clubs.find(entry => entry.id === filters.club)?.id ?? "";
-    const users = await prisma.user.findMany({
+    const club = filters.club === "none" || filters.club === PARENTS_CLUB_ID
+        ? filters.club : clubs.find(entry => entry.id === filters.club)?.id ?? "";
+    const accountQuery = {
         where: {
             ...(search && { OR: [{ name: { contains: search, mode: "insensitive" } }, { lichessId: { contains: search.toLowerCase() } }] }),
-            ...(role && { role }),
+            ...(role === "TEACHER_REQUEST" ? { role: "STUDENT", teacherRequested: true } : role ? { role } : {}),
             ...(club && { memberships: club === "none" ? { none: {} } : { some: { clubId: club } } }),
         },
         select: userFields,
         orderBy: [
-            ...(sort === "coaches-first" ? [{ role: "desc" } as const] : []),
             { name: { sort: sort === "name-desc" ? "desc" : "asc", nulls: "last" } },
             { id: "asc" },
         ],
         take: USER_LIMIT,
-    });
+    } satisfies Prisma.UserFindManyArgs;
+    const coachesFirst = sort === "coaches-first" && !role;
+    const coaches = coachesFirst
+        ? await prisma.user.findMany({ ...accountQuery, where: { ...accountQuery.where, role: "COACH" } })
+        : [];
+    const otherUsers = coaches.length < USER_LIMIT ? await prisma.user.findMany({
+        ...accountQuery,
+        where: { ...accountQuery.where, ...(coachesFirst && { role: { not: "COACH" } }) },
+        take: USER_LIMIT - coaches.length,
+    }) : [];
     return {
         query: search,
         role,
         club,
         sort,
         clubs: clubs.map(({ memberships, _count, ...club }) => ({ ...club, coaches: memberships.map(member => member.user), studentCount: _count.memberships })),
-        users: users.map(({ memberships, ...user }) => ({ ...user, clubIds: memberships.map(member => member.clubId) })),
+        users: [...coaches, ...otherUsers].map(({ memberships, ...user }) => ({ ...user, clubIds: memberships.map(member => member.clubId) })),
     };
 }
 
@@ -196,6 +210,7 @@ export async function createClub(name: string) {
 
 export async function renameClub(id: string, name: string) {
     await requireSiteAdmin();
+    if (id === PARENTS_CLUB_ID) throw new Error("The Parents club is managed automatically");
     const clean = cleanClubName(name);
     if (!clean) throw new Error("Name required");
     await prisma.club.update({ where: { id }, data: { name: clean } });
@@ -205,19 +220,36 @@ export async function renameClub(id: string, name: string) {
 // Changes the complete membership set, preserving the active club and rosters of retained clubs.
 export async function setMembership(userId: string, input: { role: Role; clubIds: string[] }) {
     await requireSiteAdmin();
-    if (input.role !== "STUDENT" && input.role !== "COACH") throw new Error("Invalid role");
+    if (input.role !== "STUDENT" && input.role !== "COACH" && input.role !== "PARENT") throw new Error("Invalid role");
     if (!Array.isArray(input.clubIds) || input.clubIds.length > 200 || input.clubIds.some(id => typeof id !== "string" || !id || id.length > 200)) throw new Error("Invalid clubs");
     const clubIds = [...new Set(input.clubIds)].sort();
+    if (clubIds.includes(PARENTS_CLUB_ID)) throw new Error("The Parents club is managed automatically");
     if (input.role === "COACH" && !clubIds.length) throw new Error("A coach needs a club");
     await prisma.$transaction(async database => {
         await lockUser(database, userId);
+        const user = await database.user.findUniqueOrThrow({ where: { id: userId }, select: { clubId: true, role: true, teacherRequested: true } });
+        if (input.role === "PARENT") {
+            await moveToParentsClub(database, userId, user.role);
+            return;
+        }
         if (await database.club.count({ where: { id: { in: clubIds } } }) !== clubIds.length) throw new Error("Unknown club");
-        const user = await database.user.findUniqueOrThrow({ where: { id: userId }, select: { clubId: true } });
+        if (user.role === "PARENT") {
+            await database.familyInvite.deleteMany({ where: { userId } });
+            await database.familyLink.deleteMany({ where: { parentId: userId } });
+            await database.challengeTeamMember.deleteMany({ where: { userId } });
+        }
+        if (user.role === "STUDENT" && input.role === "COACH") {
+            await database.familyInvite.deleteMany({ where: { userId } });
+            await database.familyLink.deleteMany({ where: { studentId: userId } });
+        }
         await database.clubTeamMember.deleteMany({ where: { userId, ...(input.role === "STUDENT" && clubIds.length ? { team: { clubs: { none: { clubId: { in: clubIds } } } } } : {}) } });
         await database.clubMembership.deleteMany({ where: { userId, clubId: { notIn: clubIds } } });
-        await database.clubMembership.createMany({ data: clubIds.map(clubId => ({ userId, clubId })), skipDuplicates: true });
         const clubId = user.clubId && clubIds.includes(user.clubId) ? user.clubId : clubIds[0] ?? null;
-        await database.user.update({ where: { id: userId }, data: { role: input.role, clubId } });
+        await database.user.update({
+            where: { id: userId },
+            data: { role: input.role, clubId, ...(input.role === "COACH" && user.teacherRequested && { teacherRequested: false }) },
+        });
+        await database.clubMembership.createMany({ data: clubIds.map(clubId => ({ userId, clubId })), skipDuplicates: true });
     });
     revalidatePath("/[locale]", "layout");
     revalidatePath(ADMIN_PAGE, "page");

@@ -15,7 +15,7 @@ interface Props {
 export default function ChessnutBoardPanel({ board, reply, onConnect, onScreen, activity = false }: Props) {
     const t = useTranslations("Chessnut");
     const user = useSession().data?.user;
-    if (user?.role !== "COACH" && !(user?.role === "STUDENT" && user.chessnutEnabled)) return null;
+    if (user?.role !== "COACH" && !user?.chessnutEnabled) return null;
     const connected = board.status === "connected";
     return (
         <section aria-label={t("title")} className="rounded-xl border border-blue-200 bg-blue-50 p-4 dark:border-blue-900 dark:bg-blue-950/40 space-y-3">

@@ -34,7 +34,8 @@ function Task({ icon, title, done, total, children }: { icon: React.ReactNode; t
     );
 }
 
-export default function DailyMission({ showHomeworkLink }: { showHomeworkLink: boolean }) {
+// `onLoad` shares the loaded mission with the Continue path, so it is read from the server only once.
+export default function DailyMission({ showHomeworkLink, onLoad }: { showHomeworkLink: boolean; onLoad?: (mission: Mission | null) => void }) {
     const t = useTranslations("Mission");
     const tCategories = useTranslations("PuzzleCategories");
     const tStudent = useTranslations("StudentHomework");
@@ -44,11 +45,12 @@ export default function DailyMission({ showHomeworkLink }: { showHomeworkLink: b
     const [failed, setFailed] = useState(false);
 
     useEffect(() => {
-        getDailyMission().then(setMission).catch(error => {
+        getDailyMission().then(loaded => { setMission(loaded); onLoad?.(loaded); }).catch(error => {
             console.error("Failed to load mission:", error);
             setFailed(true);
+            onLoad?.(null);
         });
-    }, []);
+    }, [onLoad]);
 
     if (failed) return null;
     if (!mission) {

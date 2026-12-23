@@ -2,6 +2,7 @@
 
 import { useState } from "react";
 import { useSession } from "next-auth/react";
+import { canHostCompetition } from "@/lib/accountRoles";
 import { useTranslations } from "next-intl";
 import { Link, useRouter } from "@/i18n/navigation";
 import { createRace, joinRace } from "@/app/actions/race";
@@ -65,7 +66,7 @@ export default function RaceHomePage() {
                 <button type="button" onClick={duel} disabled={busy} className="px-5 py-2.5 rounded-lg bg-orange-500 text-white font-bold hover:bg-orange-600 disabled:opacity-50">{t("startDuelButton")}</button>
             </div>
 
-            {session?.user?.role === "COACH" && (
+            {canHostCompetition(session?.user?.role, session?.user?.clubId) && (
                 <>
                     <Link href="/race/new" className="block bg-indigo-50 dark:bg-indigo-900/30 rounded-lg p-4 font-medium text-indigo-700 dark:text-indigo-300 hover:underline">
                         📽️ {t("hostRace")} →

@@ -3,16 +3,18 @@
 import { useSession } from "next-auth/react";
 import { useRouter, useParams } from "next/navigation";
 import { useTranslations } from "next-intl";
-import { useEffect } from "react";
-import DashboardNameManager from "@/components/DashboardNameManager";
+import { useEffect, useState } from "react";
 import AvatarPicker from "@/components/AvatarPicker";
+import ContinuePath from "@/components/ContinuePath";
 import DailyMission from "@/components/DailyMission";
+import type { MissionView } from "@/app/actions/mission";
 import CardsSummary from "@/components/CardsSummary";
 import LevelSummary from "@/components/LevelSummary";
 import LeagueSummary from "@/components/LeagueSummary";
 import ClubChallengeSummary from "@/components/ClubChallengeSummary";
 import JoinClubCard from "@/components/JoinClubCard";
 import { Link } from "@/i18n/navigation";
+import { isClubPlayer } from "@/lib/accountRoles";
 
 export default function Dashboard() {
     const { data: session, status } = useSession();
@@ -21,6 +23,7 @@ export default function Dashboard() {
     const locale = params.locale as string;
     const t = useTranslations("Dashboard");
     const tRole = useTranslations("Role");
+    const [mission, setMission] = useState<MissionView | null | undefined>(undefined);
 
     useEffect(() => {
         if (status === 'unauthenticated') {
@@ -38,25 +41,24 @@ export default function Dashboard() {
         );
     }
 
-    const roleKey = session.user.role?.toLowerCase() as "coach" | "student" || "student";
-    const isNameSet = session.user.isNameSet;
+    const roleKey = session.user.role.toLowerCase() as "coach" | "student" | "parent";
 
     return (
         <main className="max-w-7xl mx-auto py-6 sm:px-6 lg:px-8">
-            <DashboardNameManager isNameSet={!!isNameSet} />
             <div className="px-4 sm:px-0">
                 <h1 className="text-3xl font-bold text-gray-900 dark:text-white">
                     {t("title")}
                 </h1>
-                <div className="mt-4 max-w-2xl sm:mt-6">
-                    <DailyMission showHomeworkLink={session.user.role === "STUDENT"} />
+                <div className="mt-4 max-w-2xl space-y-6 sm:mt-6">
+                    <ContinuePath mission={mission} />
+                    <DailyMission showHomeworkLink={isClubPlayer(session.user.role)} onLoad={setMission} />
                 </div>
                 <div className="mt-6">
                     <p className="text-lg text-gray-700 dark:text-gray-300">
                         {t("welcomeBack")}, {session.user?.name}!
                     </p>
                     <p className="text-md text-gray-500 dark:text-gray-400 mt-2">
-                        {t("role")}: <span className="font-semibold">{tRole(roleKey)}</span>
+                        {t("role")}: <span className="font-semibold">{session.user.teacherRequested ? tRole("teacherPending") : tRole(roleKey)}</span>
                     </p>
 
                     <div className="mt-6">

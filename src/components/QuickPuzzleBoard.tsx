@@ -8,6 +8,7 @@ import PromotionPicker from "@/components/PromotionPicker";
 import { useActivityChessnut } from "@/hooks/useActivityChessnut";
 import ActivityBoardPanel from "./ActivityBoardPanel";
 import type { ExerciseReview, MoveError } from "@/lib/attemptMoves";
+import { playSound } from "@/lib/sounds";
 
 interface QuickPuzzleBoardProps {
     fen: string;
@@ -16,6 +17,7 @@ interface QuickPuzzleBoardProps {
     onResult: (solved: boolean, review?: ExerciseReview) => void;
     disabled?: boolean;
     boardSupport?: boolean;
+    quiet?: boolean; // For races, where many children play in one room
 }
 
 function applyUci(game: Chess, uci: string) {
@@ -24,7 +26,7 @@ function applyUci(game: Chess, uci: string) {
 
 // Unrated puzzle board for timed modes: no rating, no hints, one try.
 // Remount it (change its React key) for each new puzzle.
-export default function QuickPuzzleBoard({ fen, solution, onResult, disabled, boardSupport = false }: QuickPuzzleBoardProps) {
+export default function QuickPuzzleBoard({ fen, solution, onResult, disabled, boardSupport = false, quiet = false }: QuickPuzzleBoardProps) {
     const moves = solution.split(" ").filter(Boolean);
     const [game, setGame] = useState(() => new Chess(fen));
     const [index, setIndex] = useState(0);
@@ -41,6 +43,7 @@ export default function QuickPuzzleBoard({ fen, solution, onResult, disabled, bo
         if (finished.current) return;
         finished.current = true;
         setDone(true);
+        if (!quiet) playSound(solved ? "success" : "tryAgain");
         setFlash(solved ? "right" : "wrong");
         setResult(solved);
     }
@@ -48,6 +51,7 @@ export default function QuickPuzzleBoard({ fen, solution, onResult, disabled, bo
     function playOpponent(from: Chess, moveIndex: number) {
         const next = new Chess(from.fen());
         const move = applyUci(next, moves[moveIndex]);
+        if (!quiet) playSound(move.captured ? "capture" : "move");
         setGame(next);
         setLastMove({ from: move.from, to: move.to });
         setIndex(moveIndex + 1);

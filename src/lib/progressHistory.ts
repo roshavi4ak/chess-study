@@ -22,18 +22,18 @@ async function loadActivityHistory(userIds: string[], filters: {
     practice: Prisma.PracticeAttemptWhereInput | false;
     puzzle: Prisma.PuzzleAttemptWhereInput | false;
     play: Prisma.PlaySessionWhereInput | false;
-}, allowMissingPlaySessions = false): Promise<ActivityHistory> {
+}, allowMissingPlaySessions = false, database: Prisma.TransactionClient = prisma): Promise<ActivityHistory> {
     const userId = { in: userIds };
     const [practiceRows, puzzleRows, playRows] = await Promise.all([
-        filters.practice === false ? [] : prisma.practiceAttempt.findMany({
+        filters.practice === false ? [] : database.practiceAttempt.findMany({
             where: { ...filters.practice, userId },
             select: { userId: true, practiceId: true, nodeId: true, status: true, createdAt: true },
         }),
-        filters.puzzle === false ? [] : prisma.puzzleAttempt.findMany({
+        filters.puzzle === false ? [] : database.puzzleAttempt.findMany({
             where: { ...filters.puzzle, userId },
             select: { userId: true, success: true, points: true, createdAt: true, puzzle: { select: { tags: true } } },
         }),
-        filters.play === false ? [] : prisma.playSession.findMany({
+        filters.play === false ? [] : database.playSession.findMany({
             where: { ...filters.play, userId },
             select: { userId: true, kind: true, key: true, score: true, won: true, createdAt: true },
         }).catch(error => {
@@ -75,7 +75,7 @@ export async function loadProgressHistory(userIds: string[], puzzlesSince: Date,
     return { ...history, practices };
 }
 
-export function loadHomeworkActivity(userIds: string[], assignments: AssignmentRecord[]) {
+export function loadHomeworkActivity(userIds: string[], assignments: AssignmentRecord[], database: Prisma.TransactionClient = prisma) {
     const practiceIds = new Set<string>();
     const puzzleTags = new Set<string>();
     const playKinds = new Set<PlayKind>();
@@ -95,7 +95,7 @@ export function loadHomeworkActivity(userIds: string[], assignments: AssignmentR
         practice: practiceIds.size > 0 && { createdAt, practiceId: { in: [...practiceIds] }, status: { in: ["COMPLETED", "PERFECT"] } },
         puzzle: puzzleTags.size > 0 && { createdAt, puzzle: { tags: { hasSome: [...puzzleTags] } } },
         play: playKinds.size > 0 && { createdAt, kind: { in: [...playKinds] } },
-    });
+    }, false, database);
 }
 
 export function puzzleHistoryStart(now: Date, assignments: { createdAt: Date }[] = []) {

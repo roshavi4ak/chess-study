@@ -4,13 +4,17 @@ import { useState, useEffect, useRef } from "react";
 import { Chess } from "chess.js";
 import { Chessboard } from "react-chessboard";
 import { useLegalMoves } from "@/hooks/useLegalMoves";
-import { CheckCircle, XCircle, RotateCcw, Lightbulb, ArrowRight } from "lucide-react";
+import { RotateCcw, Lightbulb, ArrowRight } from "lucide-react";
 import { Link, useRouter } from "@/i18n/navigation";
 import { useTranslations } from "next-intl";
 import LichessAnalysisLink from "@/components/LichessAnalysisLink";
 import ProgressiveHint from "@/components/ProgressiveHint";
 import MoveConsequence from "@/components/MoveConsequence";
 import PromotionPicker from "@/components/PromotionPicker";
+import { MistakeOverlay, playbackPosition, playbackSquares, useMistakeText } from "@/components/MistakePlayback";
+import { CharacterSays } from "@/components/Character";
+import { useMistakePlayback } from "@/hooks/useMistakePlayback";
+import { playSound } from "@/lib/sounds";
 import { isPuzzleMoveCorrect, type MoveError } from "@/lib/attemptMoves";
 
 function playSolutionMove(game: Chess, move: string) {
@@ -18,6 +22,9 @@ function playSolutionMove(game: Chess, move: string) {
         ? game.move({ from: move.slice(0, 2), to: move.slice(2, 4), promotion: move[4] })
         : game.move(move);
 }
+
+// Long enough to see the child's own move land before the opponent answers.
+const REPLY_DELAY_MS = 400;
 
 interface PuzzleSolverProps {
     id: string;
@@ -38,6 +45,9 @@ export default function PuzzleSolver(props: PuzzleSolverProps) {
 function PuzzleSolverContent({ id, fen, solution, hints = [], name, onSolve, tag, reviewMode = false, onContinue }: PuzzleSolverProps) {
     const t = useTranslations("PuzzleSolver");
     const tHelp = useTranslations("LearningHelp");
+    const tMistake = useTranslations("Mistake");
+    const mistakeText = useMistakeText();
+    const { playback, story, start: playMistake, skip: skipPlayback, clear: clearPlayback } = useMistakePlayback();
     const tDifficulty = useTranslations("PuzzleDifficulty");
     const [nextMessage, setNextMessage] = useState("");
     const [game, setGame] = useState(new Chess(fen));
@@ -62,7 +72,6 @@ function PuzzleSolverContent({ id, fen, solution, hints = [], name, onSolve, tag
     const saveQueue = useRef<Promise<void>>(Promise.resolve());
     const inputLocked = useRef(true);
     const moveTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
-    const feedbackTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
     const router = useRouter();
     const orientation = new Chess(fen).turn() === "w" ? "black" : "white";
 
@@ -104,13 +113,13 @@ function PuzzleSolverContent({ id, fen, solution, hints = [], name, onSolve, tag
 
     useEffect(() => () => {
         if (moveTimer.current) clearTimeout(moveTimer.current);
-        if (feedbackTimer.current) clearTimeout(feedbackTimer.current);
     }, []);
 
     function completePuzzle() {
         inputLocked.current = true;
         setStatus("correct");
         setMessage(t(hintUsed ? "puzzleCompletedWithHint" : "puzzleSolved"));
+        playSound("success");
         onSolve?.(hintUsed ? "hint" : mistakeMade ? "mistake" : "success");
         void submitResult(!mistakeMade && !hintUsed, hintUsed);
     }
@@ -140,20 +149,18 @@ function PuzzleSolverContent({ id, fen, solution, hints = [], name, onSolve, tag
             if (!isCorrect) {
                 // Wrong move!
                 setStatus("wrong");
-                setMessage(t("incorrectMove"));
                 setMistakeMade(true);
                 moveErrors.current.push({ ply: currentMoveIndex, fen: game.fen(), played: moveUci, expected: [expectedMove] });
                 setWrongPosition({ fen: game.fen(), move: moveUci });
                 inputLocked.current = true;
                 setMistakeCount(mistakeCount + 1);
                 if (mistakeCount + 1 >= 3 && hintStage === 0) handleHint();
-                feedbackTimer.current = setTimeout(() => {
+                playMistake(game.fen(), moveUci, () => {
                     setStatus("playing");
-                    setMessage("");
                     inputLocked.current = false;
-                }, 1000);
+                });
                 submitResult(false);
-                return false; // Snap back
+                return false; // The board plays the mistake out, then goes back
             }
 
             // Correct move!
@@ -162,6 +169,8 @@ function PuzzleSolverContent({ id, fen, solution, hints = [], name, onSolve, tag
                 to: targetSquare,
                 promotion: promotion || undefined
             });
+            playSound(move.captured ? "capture" : "move");
+            clearPlayback();
             const newGame = new Chess(game.fen());
             setGame(newGame);
             const newMoveIndex = currentMoveIndex + 1;
@@ -186,6 +195,7 @@ function PuzzleSolverContent({ id, fen, solution, hints = [], name, onSolve, tag
                         const oppMoveResult = playSolutionMove(game, nextMove);
 
                         if (oppMoveResult) {
+                            playSound(oppMoveResult.captured ? "capture" : "move");
                             setGame(new Chess(game.fen()));
                             setCurrentMoveIndex(prev => prev + 1);
                             setLastMove({ from: oppMoveResult.from, to: oppMoveResult.to });
@@ -200,7 +210,7 @@ function PuzzleSolverContent({ id, fen, solution, hints = [], name, onSolve, tag
                         console.error("Error playing opponent move:", e);
                     }
                 }
-            }, 200);
+            }, REPLY_DELAY_MS);
 
             return true;
 
@@ -213,7 +223,7 @@ function PuzzleSolverContent({ id, fen, solution, hints = [], name, onSolve, tag
     function resetPuzzle() {
         cancelPromotion();
         if (moveTimer.current) clearTimeout(moveTimer.current);
-        if (feedbackTimer.current) clearTimeout(feedbackTimer.current);
+        clearPlayback();
         inputLocked.current = true;
         setGame(new Chess(fen));
         setCurrentMoveIndex(0);
@@ -338,55 +348,46 @@ function PuzzleSolverContent({ id, fen, solution, hints = [], name, onSolve, tag
         squareStyles[lastMove.from] = { backgroundColor: 'rgba(170, 162, 0, 0.6)' };
         squareStyles[lastMove.to] = { backgroundColor: 'rgba(206, 210, 107, 0.4)' };
     }
+    // A dropped piece that makes a legal move stays where the child put it; the library then skips its own slide.
+    const staysOnBoard = (from: string, to: string | null) => canMove && !promotionChoice
+        && game.moves({ verbose: true }).some(move => move.from === from && move.to === to && !move.promotion);
     if (hintStage >= 2 && nextMove) squareStyles[nextMove.from] = { backgroundColor: "rgba(250,204,21,.65)" };
 
     return (
         <div className="flex flex-col items-center space-y-6">
             <div className="w-full max-w-[600px] aspect-square relative">
                 <Chessboard
-                    key={`puzzle-solver-${game.fen()}`}
                     options={{
                         id: "puzzle-solver",
-                        position: game.fen(),
-                        onPieceDrop: (args) => { void onPieceDrop(args); return false; },
+                        position: playback ? playbackPosition(playback) : game.fen(),
+                        onPieceDrop: (args) => { const stays = staysOnBoard(args.sourceSquare, args.targetSquare); void onPieceDrop(args); return stays; },
                         onSquareClick: onSquareClick,
                         boardOrientation: orientation,
-                        arrows: hintArrows,
+                        arrows: playback ? [] : hintArrows,
                         allowDragging: canMove && !promotionChoice,
-                        animationDurationInMs: 200,
-                        squareStyles: { ...squareStyles, ...optionSquares },
+                        animationDurationInMs: 250,
+                        squareStyles: playback ? playbackSquares(playback) : { ...squareStyles, ...optionSquares },
                     }}
                 />
                 {promotionChoice && <PromotionPicker {...promotionChoice} />}
 
-                {/* Overlay for Wrong Move */}
-                {status === "wrong" && (
-                    <div className="absolute inset-0 flex items-center justify-center pointer-events-none">
-                        <XCircle className="w-32 h-32 text-red-600 opacity-50 animate-pulse" />
-                    </div>
-                )}
+                {playback && <MistakeOverlay playback={playback} text={story && mistakeText(story)} orientation={orientation} onSkip={skipPlayback} />}
             </div>
 
             <div className="text-center min-h-[80px] space-y-2 w-full max-w-[600px]">
                 {status === "correct" ? (
-                    <div className={`flex flex-col items-center justify-center ${hintUsed ? "text-yellow-600" : "text-green-600"}`}>
-                        <div className="flex items-center space-x-2">
-                            {hintUsed ? <Lightbulb className="w-8 h-8" /> : <CheckCircle className="w-8 h-8" />}
-                            <span className="text-2xl font-bold">{message}</span>
-                        </div>
-                        {ratingChange && !reviewMode && (
-                            <div className="flex flex-col items-center">
-                                <span className="text-xl font-bold text-blue-600 dark:text-blue-400">
-                                    {t("challengePoints", { points: ratingChange.challengePoints ?? 0 })}
-                                </span>
-                                <span className={`text-xl font-bold ${ratingChange.change >= 0 ? 'text-green-600' : 'text-red-600'}`}>
-                                    {t("ratingChange", { change: `${ratingChange.change >= 0 ? '+' : ''}${ratingChange.change}` })}
-                                </span>
-                                <span className="text-sm text-gray-500">
-                                    {t("rating")}: {ratingChange.newRating}
-                                </span>
-                            </div>
-                        )}
+                    <div className="flex flex-col items-center justify-center">
+                        <CharacterSays who="sloth" mood={hintUsed ? "wave" : "cheer"} tone={hintUsed ? "careful" : "good"} className="w-full max-w-md">
+                            <p className="text-xl font-bold">{message}</p>
+                            {ratingChange && !reviewMode && (
+                                <>
+                                    {ratingChange.challengePoints > 0 && <p className="font-bold text-blue-700 dark:text-blue-300">{t("challengePoints", { points: ratingChange.challengePoints })}</p>}
+                                    <p className="text-xs text-gray-500 dark:text-gray-400">
+                                        <span>{t("ratingChange", { change: `${ratingChange.change >= 0 ? '+' : ''}${ratingChange.change}` })}</span> · <span>{t("rating")}: {ratingChange.newRating}</span>
+                                    </p>
+                                </>
+                            )}
+                        </CharacterSays>
                         <button
                             onClick={onContinue ?? handleNextPuzzle}
                             disabled={reviewMode && (saving || saveError)}
@@ -400,31 +401,19 @@ function PuzzleSolverContent({ id, fen, solution, hints = [], name, onSolve, tag
                     </div>
                 ) : (
                     <>
-                        {status === "wrong" && (
-                            <div className="flex items-center justify-center text-red-600 space-x-2">
-                                <XCircle className="w-6 h-6" />
-                                <span className="text-xl font-bold">{message}</span>
+                        <CharacterSays who="sloth" mood={story ? "comfort" : currentMoveIndex > 1 && !playback ? "idle" : "think"} tone={story ? "careful" : "plain"} className="mx-auto w-full max-w-md">
+                            <div role="status">
+                                <p className={story ? "text-lg font-bold" : "text-lg"}>
+                                    {story ? mistakeText(story) : tMistake(playback ? "watch" : currentMoveIndex > 1 ? "keepGoing" : "yourTurn")}
+                                </p>
+                                {story && !playback && <p className="text-sm">{tMistake("tryAgain")}</p>}
                             </div>
-                        )}
-                        {status === "wrong" && ratingChange && !reviewMode && (
-                            <div className="flex flex-col items-center mt-2">
-                                <span className={`text-lg font-bold ${ratingChange.change >= 0 ? 'text-green-600' : 'text-red-600'}`}>
-                                    {t("ratingChange", { change: `${ratingChange.change >= 0 ? '+' : ''}${ratingChange.change}` })}
-                                </span>
-                                <span className="text-xs text-gray-500">
-                                    {t("rating")}: {ratingChange.newRating}
-                                </span>
-                            </div>
-                        )}
-                        {status === "playing" && (
-                            <div className="text-gray-500 text-lg">
-                                {currentMoveIndex === 0 ? t("yourTurn") : t("keepGoing")}
-                            </div>
-                        )}
+                            {playback && <button type="button" onClick={skipPlayback} className="text-sm underline">{tMistake("skip")}</button>}
+                        </CharacterSays>
 
                         {/* Hint Display */}
                         {nextMove && <ProgressiveHint fen={game.fen()} move={solutionMoves[currentMoveIndex]} stage={hintStage} note={currentHint} />}
-                        {wrongPosition && <MoveConsequence key={`${wrongPosition.fen}-${wrongPosition.move}`} {...wrongPosition} />}
+                        {wrongPosition && !playback && <MoveConsequence key={`${wrongPosition.fen}-${wrongPosition.move}`} {...wrongPosition} />}
                     </>
                 )}
             </div>

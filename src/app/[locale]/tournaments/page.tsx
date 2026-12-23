@@ -75,7 +75,7 @@ export default function TournamentsPage() {
                             <a href={item.url} target="_blank" rel="noopener noreferrer" className="inline-flex items-center gap-1 px-4 py-2 rounded-lg bg-green-600 text-white font-bold hover:bg-green-700">
                                 {t("joinOnLichess")} <ExternalLink className="h-4 w-4" />
                             </a>
-                            {data?.canEdit && (
+                            {item.canRemove && (
                                 <button type="button" aria-label={t("remove")} onClick={() => startTransition(async () => { await removeTournament(item.id); await load(); })}
                                     className="p-2 rounded-lg text-gray-500 hover:text-red-600"><Trash2 className="h-4 w-4" /></button>
                             )}

@@ -3,6 +3,7 @@
 import { useEffect, useState } from "react";
 import { useLocale, useTranslations } from "next-intl";
 import { useSession } from "next-auth/react";
+import { canHostCompetition } from "@/lib/accountRoles";
 import { Link, useRouter } from "@/i18n/navigation";
 import { createActivityContest, listContestOpeningLines, listContestPractices, listMyContests, type ContestSummary } from "@/app/actions/contest";
 import QuizSectionFields from "@/components/QuizSectionFields";
@@ -108,19 +109,19 @@ export default function NewContestPage() {
     const [past, setPast] = useState<ContestSummary[]>([]);
     const [error, setError] = useState<string | null>(null);
     const [busy, setBusy] = useState(false);
-    const isCoach = session?.user?.role === "COACH";
+    const canHost = canHostCompetition(session?.user?.role, session?.user?.clubId);
 
     useEffect(() => {
-        if (!isCoach) return;
+        if (!canHost) return;
         listMyContests().then(setPast).catch(() => setPast([]));
-    }, [isCoach]);
+    }, [canHost]);
 
     useEffect(() => {
-        if (!isCoach) return;
+        if (!canHost) return;
         listContestPractices().then(setPractices).catch(() => setError(t("practiceLoadError")));
-    }, [isCoach, t]);
+    }, [canHost, t]);
 
-    if (!isCoach) {
+    if (!canHost) {
         return <main className="max-w-xl mx-auto p-6">{session && <p>{t("coachOnly")}</p>}</main>;
     }
 
@@ -167,7 +168,7 @@ export default function NewContestPage() {
                 <h1 className="text-3xl font-bold text-gray-900 dark:text-white">🏆 {t("hostTitle")}</h1>
                 <div className="flex flex-wrap gap-4 text-blue-600 dark:text-blue-400">
                     <Link href="/race" className="hover:underline">← {t("back")}</Link>
-                    <Link href="/coach/visual-quiz" className="hover:underline">{tQuiz("historyTitle")}</Link>
+                    {session?.user?.role === "COACH" && <Link href="/coach/visual-quiz" className="hover:underline">{tQuiz("historyTitle")}</Link>}
                 </div>
             </div>
             <p className="text-gray-600 dark:text-gray-300">{t("activityIntro")}</p>

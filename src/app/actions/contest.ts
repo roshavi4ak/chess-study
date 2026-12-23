@@ -12,12 +12,13 @@ import { ENDGAME_LESSONS } from "@/lib/endgameLessons";
 import { WORLDS } from "@/lib/miniGames";
 import soloPuzzles from "@/lib/soloChessPuzzles.json";
 import { Chess } from "chess.js";
+import { canHostCompetition } from "@/lib/accountRoles";
 
-async function requireCoachUser() {
+async function requireContestHost() {
     const session = await auth();
     const user = session?.user;
     if (!user?.id) throw new Error("Unauthorized");
-    if (user.role !== "COACH" || !user.clubId) throw new Error("Only coaches can host a contest");
+    if (!user.clubId || !canHostCompetition(user.role, user.clubId)) throw new Error("You cannot host a contest in this club");
     return { id: user.id, clubId: user.clubId };
 }
 
@@ -28,7 +29,7 @@ function puzzleFilter(settings: ContestSettingsInput) {
 
 // How many puzzles match the coach's choices (shown while setting a contest up).
 export async function countContestPuzzles(input: ContestSettingsInput): Promise<number> {
-    await requireCoachUser();
+    await requireContestHost();
     const settings = normalizeContestSettings(input);
     const rows = await prisma.$queryRaw<{ count: bigint }[]>(Prisma.sql`SELECT count(*) AS count FROM "Puzzle" ${puzzleFilter(settings)}`);
     return Number(rows[0]?.count ?? 0);
@@ -45,7 +46,7 @@ async function unusedCode(db: Pick<Prisma.TransactionClient, "puzzleRace"> = pri
 
 // Picks the puzzles once, so every child gets exactly the same ones, easiest first.
 export async function createContest(input: ContestSettingsInput): Promise<{ code: string }> {
-    const user = await requireCoachUser();
+    const user = await requireContestHost();
     const settings = normalizeContestSettings(input);
     const puzzles = await prisma.$queryRaw<{ id: string; rating: number }[]>(Prisma.sql`
         SELECT id, rating FROM "Puzzle" ${puzzleFilter(settings)}
@@ -73,7 +74,7 @@ export async function createContest(input: ContestSettingsInput): Promise<{ code
 }
 
 export async function listContestPractices() {
-    await requireCoachUser();
+    await requireContestHost();
     return prisma.practice.findMany({ select: { id: true, name: true }, orderBy: { name: "asc" } });
 }
 
@@ -124,7 +125,7 @@ async function loadContestOpeningLines(practiceId: string) {
 }
 
 export async function listContestOpeningLines(practiceId: string): Promise<OpeningLineOption[]> {
-    await requireCoachUser();
+    await requireContestHost();
     if (typeof practiceId !== "string" || !practiceId || practiceId.length > 100) return [];
     return (await loadContestOpeningLines(practiceId)).map(({ id, number, task }) => {
         const board = new Chess(task.fen);
@@ -184,7 +185,7 @@ async function sectionPool(section: ContestSection, settings: ContestSettingsInp
 }
 
 export async function createActivityContest(input: ContestSettingsInput, sections: ContestSection[]) {
-    const user = await requireCoachUser();
+    const user = await requireContestHost();
     const settings = normalizeContestSettings(input);
     if (!Array.isArray(sections) || !sections.length || sections.length > MAX_ACTIVITY_SECTIONS || sections.some(section =>
         !section || !ACTIVITY_KINDS.includes(section.kind) || typeof section.topic !== "string" ||
@@ -399,9 +400,9 @@ export async function submitContestEvent(code: string, event: ContestEvent): Pro
 
 // Ends a running contest now (e.g. everyone has finished early).
 export async function finishContest(code: string) {
-    const user = await requireCoachUser();
+    const user = await requireContestHost();
     const race = await findRace(String(code).trim());
-    if (!race || race.mode !== "CONTEST" || race.hostId !== user.id) throw new Error("Only the host can finish the contest");
+    if (!race || race.mode !== "CONTEST" || race.hostId !== user.id || race.clubId !== user.clubId) throw new Error("Only the host can finish the contest");
     if (racePhase(race, new Date()) !== "running") return;
     await prisma.puzzleRace.update({ where: { id: race.id }, data: { endsAt: new Date() } });
 }
@@ -418,7 +419,7 @@ export interface ContestSummary {
 
 // The coach's latest contests in their active club, newest first, for reopening results.
 export async function listMyContests(): Promise<ContestSummary[]> {
-    const user = await requireCoachUser();
+    const user = await requireContestHost();
     const rows = await prisma.puzzleRace.findMany({
         where: { hostId: user.id, clubId: user.clubId, mode: "CONTEST" },
         orderBy: { createdAt: "desc" },

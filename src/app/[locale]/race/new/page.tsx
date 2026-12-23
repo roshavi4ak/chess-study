@@ -5,6 +5,7 @@ import { useSession } from "next-auth/react";
 import { useTranslations } from "next-intl";
 import { Link, useRouter } from "@/i18n/navigation";
 import { createRace } from "@/app/actions/race";
+import { canHostCompetition } from "@/lib/accountRoles";
 
 const LEVELS = ["easy", "medium", "hard"] as const;
 // A few themes that suit a class race; "any" mixes everything.
@@ -20,7 +21,7 @@ export default function NewRacePage() {
     const [error, setError] = useState<string | null>(null);
     const [busy, setBusy] = useState(false);
 
-    if (session && session.user?.role !== "COACH") {
+    if (session && !canHostCompetition(session.user.role, session.user.clubId)) {
         return <main className="max-w-xl mx-auto p-6"><p>{t("coachOnly")}</p></main>;
     }
 

@@ -11,6 +11,7 @@ generator client {
 enum Role {
   STUDENT
   COACH
+  PARENT
 }
 
 model User {
@@ -21,6 +22,7 @@ model User {
   emailVerified DateTime?
   image         String?
   role          Role             @default(STUDENT)
+  teacherRequested Boolean      @default(false)
   // Preferred active club. Membership and access are determined by memberships, never this field.
   clubId        String?
   club          Club?            @relation(fields: [clubId], references: [id], onDelete: SetNull)
@@ -43,6 +45,10 @@ model User {
 
   accounts Account[]
   sessions Session[]
+
+  familyInvite FamilyInvite?
+  children     FamilyLink[] @relation("FamilyParent")
+  parents      FamilyLink[] @relation("FamilyStudent")
 
   createdPuzzles   Puzzle[]
   createdOpenings  Opening[]
@@ -76,6 +82,28 @@ model User {
   clubTeamMemberships ClubTeamMember[]
 
   @@index([clubId, role])
+}
+
+model FamilyInvite {
+  userId    String   @id
+  user      User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  codeHash  String   @unique
+  expiresAt DateTime
+}
+
+model FamilyLink {
+  id           String    @id @default(cuid())
+  parentId     String
+  studentId    String
+  parent       User      @relation("FamilyParent", fields: [parentId], references: [id], onDelete: Cascade)
+  student      User      @relation("FamilyStudent", fields: [studentId], references: [id], onDelete: Cascade)
+  requestedBy  String
+  createdAt    DateTime  @default(now())
+  approvedAt   DateTime?
+  approvedBy   String?
+
+  @@unique([parentId, studentId])
+  @@index([studentId])
 }
 
 // A chess club (tenant). Coaches only see, set homework for and rank the children of their own club.

@@ -11,6 +11,7 @@ declare module "next-auth" {
             lichessId: string | null
             ratingPuzzle: number | null
             isNameSet: boolean
+            teacherRequested: boolean
         } & DefaultSession["user"]
     }
 
@@ -19,6 +20,7 @@ declare module "next-auth" {
         clubId?: string | null
         lichessId: string | null
         isNameSet: boolean
+        teacherRequested?: boolean
         ratingPuzzle?: number | null
         ratingBullet?: number | null
         ratingBlitz?: number | null

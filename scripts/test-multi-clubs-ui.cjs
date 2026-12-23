@@ -48,7 +48,8 @@ test('admin account filters reach the database together before the result limit'
             user: { findMany: async query => { queries.push(query); return []; } },
         } },
         '@/lib/clubAccess': { requireSiteAdmin: async () => {}, getViewer: async () => ({}), isSiteAdmin: () => true },
-        'next-intl/server': { getTranslations: async () => key => messages.en.Clubs[key] },
+        'next-intl/server': { getTranslations: async (section) => key => messages.en[section][key] },
+        '@/i18n/navigation': { Link: props => React.createElement('a', props) },
         'next-auth/react': { useSession: () => ({}) },
         'next/navigation': { useRouter: () => ({}) },
         'next/cache': { revalidatePath() {} },
@@ -66,21 +67,41 @@ test('admin account filters reach the database together before the result limit'
 
     const params = Object.fromEntries(new FormData(search.form));
     rerender(await show(params));
-    assert.deepEqual(queries[1].where, {
+    assert.deepEqual(queries.at(-1).where, {
         OR: [{ name: { contains: 'Alex', mode: 'insensitive' } }, { lichessId: { contains: 'alex' } }],
         role: 'STUDENT',
         memberships: { some: { clubId: 'B' } },
     });
-    assert.deepEqual(queries[1].orderBy, [{ name: { sort: 'desc', nulls: 'last' } }, { id: 'asc' }]);
-    assert.equal(queries[1].take, 100);
+    assert.deepEqual(queries.at(-1).orderBy, [{ name: { sort: 'desc', nulls: 'last' } }, { id: 'asc' }]);
+    assert.equal(queries.at(-1).take, 100);
     await show({ club: 'none' });
-    assert.deepEqual(queries[2].where, { memberships: { none: {} } });
+    assert.deepEqual(queries.slice(-2).map(query => query.where), [
+        { role: 'COACH', memberships: { none: {} } },
+        { role: { not: 'COACH' }, memberships: { none: {} } },
+    ]);
     await show({ role: ['STUDENT', 'COACH'], club: 'unknown', sort: 'invalid' });
-    assert.deepEqual(queries[3].where, {});
-    assert.deepEqual(queries[3].orderBy[0], { role: 'desc' });
+    assert.deepEqual(queries.slice(-2).map(query => query.where), [{ role: 'COACH' }, { role: { not: 'COACH' } }]);
+    await show({ role: 'PARENT', club: 'system-parents' });
+    assert.deepEqual(queries.at(-1).where, { role: 'PARENT', memberships: { some: { clubId: 'system-parents' } } });
 });
 
 for (const locale of ['en', 'bg']) {
+    test(`${locale}: admin can save an existing account as a parent without selecting a school club`, async () => {
+        const writes = [];
+        const load = sourceLoader({ '@/app/actions/clubs': { setMembership: async (...args) => writes.push(args) }, 'next-auth/react': { useSession: () => ({ update: async () => {} }) }, 'next/navigation': { useRouter: () => ({ refresh() {} }) } });
+        const Admin = load('src/components/ClubAdmin.tsx').default;
+        const labels = messages[locale].Clubs;
+        render(localized(React.createElement(Admin, { overview: {
+            query: '', clubs, users: [{ id: 'existing', name: 'Existing Account', role: 'STUDENT', clubIds: ['A'] }],
+        } }), locale));
+        const role = screen.getByRole('combobox', { name: labels.role });
+        fireEvent.change(role, { target: { value: 'PARENT' } });
+        const form = within(role.closest('form'));
+        assert(form.getByText(labels.parentsClub));
+        assert.equal(form.queryAllByRole('checkbox').length, 0);
+        fireEvent.click(form.getByRole('button', { name: labels.save }));
+        await waitFor(() => assert.deepEqual(writes, [['existing', { role: 'PARENT', clubIds: [] }]]));
+    });
     test(`${locale}: admin adds a second club with checkboxes without removing the first`, async () => {
         const writes = [];
         const load = sourceLoader({ '@/app/actions/clubs': { setMembership: async (...args) => writes.push(args) }, 'next-auth/react': { useSession: () => ({ update: async () => {} }) }, 'next/navigation': { useRouter: () => ({ refresh() {} }) } });

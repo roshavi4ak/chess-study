@@ -28,7 +28,7 @@ export default async function JoinClubPage({ params }: { params: Promise<{ code:
                     ) : viewer.clubIds.includes(club.id) ? (
                         <p className="text-gray-700 dark:text-gray-300">{t("alreadyMember", { club: club.name })}</p>
                     ) : viewer.role !== "STUDENT" ? (
-                        <p className="text-gray-700 dark:text-gray-300">{t("coachCannotJoin")}</p>
+                        <p className="text-gray-700 dark:text-gray-300">{t(viewer.role === "PARENT" ? "parentCannotJoin" : "coachCannotJoin")}</p>
                     ) : (
                         <div className="space-y-3 flex flex-col items-center">
                             <p className="text-sm text-gray-600 dark:text-gray-300">{t("joiningKeepsClubs")}</p>

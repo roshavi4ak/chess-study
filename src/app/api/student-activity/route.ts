@@ -1,4 +1,5 @@
 import { getViewer } from "@/lib/clubAccess";
+import { isClubPlayer } from "@/lib/accountRoles";
 import { prisma } from "@/lib/db";
 import { activityAction, activityPage } from "@/lib/studentActivity";
 
@@ -8,7 +9,7 @@ export async function POST(request: Request) {
     }
     const viewer = await getViewer();
     if (!viewer) return new Response(null, { status: 401 });
-    if (viewer.role !== "STUDENT") return new Response(null, { status: 204 });
+    if (!isClubPlayer(viewer.role)) return new Response(null, { status: 204 });
 
     const body = await request.text();
     if (body.length > 1024) return new Response(null, { status: 413 });

@@ -8,6 +8,7 @@ import { loadPuzzleLadder } from "@/lib/puzzleQueries";
 import { sofiaDay, weekDays } from "@/lib/reviewSchedule";
 import { getExcludedLichessIds } from "@/lib/leaderboardExclusions";
 import { gameRecordId } from "@/lib/gameRecordId";
+import { PARENTS_CLUB_ID } from "@/lib/accountRoles";
 
 // Kinds a child's browser may record directly; races and duels are recorded by the race code itself.
 const SCORE_LIMITS: Partial<Record<PlayKind, number>> = {
@@ -65,13 +66,17 @@ export async function getPersonalBests(): Promise<PersonalBests> {
         const days = weekDays(sofiaDay(new Date()));
         // Club records only list players from the child's own club; without a club they stay empty.
         const clubId = user.clubId ?? "";
+        const clubPlayers = {
+            memberships: { some: { clubId } },
+            ...(clubId === PARENTS_CLUB_ID && { role: "PARENT" as const }),
+        };
         // A day of margin on both sides; the exact Sofia week is filtered below.
         const since = new Date(`${days[0]}T00:00:00Z`);
         since.setUTCDate(since.getUTCDate() - 1);
         const [mine, week, allTime, excluded] = await Promise.all([
             prisma.playSession.groupBy({ by: ["kind", "key"], where: { userId: user.id! }, _max: { score: true } }),
             prisma.playSession.findMany({
-                where: { kind: { in: ["STREAK", "COORDINATES"] }, createdAt: { gte: since }, user: { memberships: { some: { clubId } } } },
+                where: { kind: { in: ["STREAK", "COORDINATES"] }, createdAt: { gte: since }, user: clubPlayers },
                 select: { kind: true, score: true, createdAt: true, user: { select: { id: true, name: true, lichessId: true } } },
             }),
             prisma.playSession.groupBy({
@@ -82,7 +87,7 @@ export async function getPersonalBests(): Promise<PersonalBests> {
             getExcludedLichessIds(),
         ]);
         const players = await prisma.user.findMany({
-            where: { id: { in: [...new Set(allTime.map(row => row.userId))] }, memberships: { some: { clubId } } },
+            where: { id: { in: [...new Set(allTime.map(row => row.userId))] }, ...clubPlayers },
             select: { id: true, name: true, lichessId: true },
         });
         const playersById = new Map(players.map(player => [player.id, player]));

@@ -51,6 +51,7 @@ function playActions({ mine = [], week = [], allTime = [], fail = false } = {}) 
         '@/lib/reviewSchedule': { ...schedule, weekDays: () => days },
         '@/lib/leaderboardExclusions': { getExcludedLichessIds: async () => ['excluded'] },
         '@/lib/gameRecordId': loadSource('../src/lib/gameRecordId.ts'),
+        '@/lib/accountRoles': loadSource('../src/lib/accountRoles.ts', { './clubScope': loadSource('../src/lib/clubScope.ts') }),
     });
 }
 

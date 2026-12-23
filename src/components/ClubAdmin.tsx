@@ -7,6 +7,7 @@ import { useLocale, useTranslations } from "next-intl";
 import { Pencil } from "lucide-react";
 import type { Role } from "@prisma/client";
 import { createClub, renameClub, setMembership, type AdminOverview, type AdminUser } from "@/app/actions/clubs";
+import { PARENTS_CLUB_ID } from "@/lib/accountRoles";
 
 const fieldClass = "rounded-lg border border-gray-300 dark:border-gray-600 bg-white dark:bg-gray-900 px-3 py-2 text-sm";
 const buttonClass = "px-4 py-2 rounded-lg bg-blue-600 text-white text-sm font-medium hover:bg-blue-700 disabled:opacity-50";
@@ -87,10 +88,13 @@ export default function ClubAdmin({ overview }: { overview: AdminOverview }) {
                         <option value="">{t("allRoles")}</option>
                         <option value="COACH">{tRole("coach")}</option>
                         <option value="STUDENT">{tRole("student")}</option>
+                        <option value="PARENT">{tRole("parent")}</option>
+                        <option value="TEACHER_REQUEST">{tRole("teacherPending")}</option>
                     </select>
                     <select name="club" aria-label={t("filterByClub")} defaultValue={overview.club} className={`${fieldClass} max-w-full`}>
                         <option value="">{t("allClubs")}</option>
                         <option value="none">{t("noClub")}</option>
+                        <option value={PARENTS_CLUB_ID}>{t("parentsClub")}</option>
                         {overview.clubs.map(club => <option key={club.id} value={club.id}>{club.name}</option>)}
                     </select>
                     <select name="sort" aria-label={t("sortAccounts")} defaultValue={overview.sort} className={fieldClass}>
@@ -149,26 +153,34 @@ function UserRow({ user, clubs }: { user: AdminUser; clubs: AdminOverview["clubs
     const tRole = useTranslations("Role");
     const { pending, error, run } = useAction();
     const [role, setRole] = useState<Role>(user.role);
-    const [clubIds, setClubIds] = useState(user.clubIds);
+    const [clubIds, setClubIds] = useState(() => user.clubIds.filter(id => id !== PARENTS_CLUB_ID));
     const [saved, setSaved] = useState(false);
-    const changed = role !== user.role || [...clubIds].sort().join(",") !== [...user.clubIds].sort().join(",");
+    const parent = role === "PARENT";
+    const changed = role !== user.role || (!parent && [...clubIds].sort().join(",") !== [...user.clubIds].sort().join(","));
     const invalid = role === "COACH" && !clubIds.length;
 
     return (
         <li className="py-3">
             <form className="flex flex-wrap items-center gap-2" onSubmit={event => {
                 event.preventDefault();
-                if (!invalid) run(() => setMembership(user.id, { role, clubIds }), () => setSaved(true));
+                if (!invalid) run(() => setMembership(user.id, { role, clubIds: parent ? [] : clubIds }), () => {
+                    if (parent) setClubIds([]);
+                    setSaved(true);
+                });
             }}>
                 <div className="flex-1 min-w-48">
                     <p className="font-medium text-gray-900 dark:text-white">{user.name ?? "?"}</p>
                     {user.lichessId && <p className="text-xs text-gray-500 dark:text-gray-400">lichess.org/@/{user.lichessId}</p>}
+                    {user.teacherRequested && !(saved && role === "COACH") && <p className="text-xs font-medium text-amber-700 dark:text-amber-400">{tRole("teacherPending")}</p>}
                 </div>
-                <select value={role} onChange={event => { setRole(event.target.value as Role); setSaved(false); }} aria-label={t("role")} className={fieldClass}>
+                <select value={role} disabled={pending} onChange={event => { setRole(event.target.value as Role); setSaved(false); }} aria-label={t("role")} className={fieldClass}>
                     <option value="STUDENT">{tRole("student")}</option>
                     <option value="COACH">{tRole("coach")}</option>
+                    <option value="PARENT">{tRole("parent")}</option>
                 </select>
-                <fieldset disabled={pending} className="flex flex-wrap gap-x-4 gap-y-2 rounded-lg border border-gray-300 dark:border-gray-600 px-3 pb-2 min-w-0 max-w-full">
+                {parent ? (
+                    <span className="rounded-lg border border-gray-300 px-3 py-2 text-sm dark:border-gray-600">{t("parentsClub")}</span>
+                ) : <fieldset disabled={pending} className="flex flex-wrap gap-x-4 gap-y-2 rounded-lg border border-gray-300 dark:border-gray-600 px-3 pb-2 min-w-0 max-w-full">
                     <legend className="px-1 text-xs text-gray-500 dark:text-gray-400">{t("clubMemberships")}</legend>
                     {clubs.map(club => <label key={club.id} className="inline-flex items-center gap-2 text-sm text-gray-800 dark:text-gray-200">
                         <input type="checkbox" checked={clubIds.includes(club.id)} onChange={event => {
@@ -176,10 +188,12 @@ function UserRow({ user, clubs }: { user: AdminUser; clubs: AdminOverview["clubs
                         }} />{club.name}
                     </label>)}
                     {!clubs.length && <span className="text-sm text-gray-500">{t("noClub")}</span>}
-                </fieldset>
+                </fieldset>}
                 <button type="submit" disabled={pending || !changed || invalid} className={buttonClass}>{t("save")}</button>
                 {saved && !changed && <span role="status" className="text-sm text-green-700 dark:text-green-400">{t("saved")}</span>}
             </form>
+            {parent && user.role !== "PARENT" && <p className="mt-1 text-sm text-gray-600 dark:text-gray-400">{t("parentClubEnrollment")}</p>}
+            {!parent && user.role === "PARENT" && <p className="mt-1 text-sm text-gray-600 dark:text-gray-400">{t("leaveParentClub")}</p>}
             {invalid && <p className="mt-1 text-sm text-amber-700 dark:text-amber-400">{t("coachNeedsClub")}</p>}
             {error && <p role="alert" className="mt-1 text-sm text-red-600 dark:text-red-400">{error}</p>}
         </li>

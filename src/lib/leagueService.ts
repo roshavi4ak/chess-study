@@ -4,7 +4,7 @@ import { loadProgressHistory } from "@/lib/progressHistory";
 import { addDays, sofiaDay } from "@/lib/reviewSchedule";
 import { FIRST_LEAGUE_MONTH, formGroups, leagueMonthStart, nextLeagueMonth, nextTier, rankGroup, type LeagueTierName } from "@/lib/leagues";
 import { monthlyLeagueEffort } from "@/lib/leagueEffort";
-import { clubStudentsWhere } from "@/lib/clubScope";
+import { clubPlayersWhere } from "@/lib/clubScope";
 
 export interface LeagueRow {
     id: string;
@@ -26,7 +26,7 @@ export interface LeagueGroup {
 async function monthGroups(monthStart: string, clubId: string, through: Date): Promise<LeagueGroup[]> {
     const excluded = await getExcludedLichessIds();
     const students = await prisma.user.findMany({
-        where: { ...clubStudentsWhere(clubId), lichessId: { notIn: excluded } },
+        where: { ...clubPlayersWhere(clubId), lichessId: { notIn: excluded } },
         select: { id: true, name: true, league: { select: { monthlyTier: true } } },
     });
     if (!students.length) return [];

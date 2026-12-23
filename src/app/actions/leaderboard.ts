@@ -2,7 +2,7 @@
 
 import { auth } from "@/auth";
 import { prisma } from "@/lib/db";
-import { clubStudentsWhere } from "@/lib/clubScope";
+import { clubPlayersWhere } from "@/lib/clubScope";
 import { getExcludedLichessIds } from "@/lib/leaderboardExclusions";
 import { getLeaderboardWeek } from "@/lib/leaderboardWeeks";
 
@@ -14,7 +14,7 @@ export async function getLeaderboardData() {
     // Get all students of the club
     const allStudents = await prisma.user.findMany({
         where: {
-            ...clubStudentsWhere(clubId),
+            ...clubPlayersWhere(clubId),
             lichessId: {
                 notIn: await getExcludedLichessIds(),
             }

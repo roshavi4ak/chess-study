@@ -6,7 +6,7 @@ import { revalidatePath } from "next/cache";
 import { addDays, sofiaDay } from "@/lib/reviewSchedule";
 import { isSkillTag } from "@/lib/dailyMission";
 import { dateOf, dayOf, goalValues, loadClubStudents } from "@/lib/clubGoalService";
-import { managedClubScope, requirePlanningClubs, requirePlanningCoach, sharedClubScope } from "@/lib/teamClubAccess";
+import { managedClubScope, planningClubIds, requirePlanningClubs, requirePlanningCoach, sharedClubScope } from "@/lib/teamClubAccess";
 import type { ClubChoice } from "@/lib/clubScope";
 import {
     MAX_TEAMS, MIN_TEAMS, OPENING_METRICS, THEME_METRICS, daysLeft, goalPhase, goalProgress, isGoalMetric, isTeamColor, teamStandings, validPeriod,
@@ -320,12 +320,12 @@ export async function getClubChallenges(allMyClubs = false): Promise<ClubChallen
     const isCoach = session.user.role === "COACH";
     const me = session.user.id;
     const clubId = session.user.clubId;
-    const coachClubIds = (session.user.clubs ?? []).map(club => club.id);
+    const membershipIds = (session.user.clubs ?? []).map(club => club.id);
+    const coachClubIds = isCoach && allMyClubs ? planningClubIds(membershipIds, session.user.lichessId) : membershipIds;
     const today = sofiaDay(new Date());
     const since = dateOf(addDays(today, -(isCoach ? COACH_HISTORY_DAYS : STUDENT_HISTORY_DAYS)));
-    // Without a club there are no teams or goals to show.
-    if (!clubId) return { today, isCoach: false, challenges: [], goals: [] };
-    const visibleClubIds = isCoach && allMyClubs ? coachClubIds : [clubId];
+    const visibleClubIds = isCoach && allMyClubs ? coachClubIds : clubId ? [clubId] : [];
+    if (!visibleClubIds.length) return { today, isCoach: false, challenges: [], goals: [] };
     try {
         const [challenges, goals] = await Promise.all([
             prisma.teamChallenge.findMany({

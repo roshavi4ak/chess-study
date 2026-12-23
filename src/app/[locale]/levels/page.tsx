@@ -4,7 +4,8 @@ import { recordStudentActivity } from "@/lib/recordStudentActivity";
 import { ChessnutSession } from "@/components/ChessnutSession";
 
 import { useEffect, useState } from "react";
-import { useTranslations } from "next-intl";
+import { useLocale, useTranslations } from "next-intl";
+import { signIn, useSession } from "next-auth/react";
 import { Check, Lock } from "lucide-react";
 import { Link } from "@/i18n/navigation";
 import { getMyLevel, type MyLevel } from "@/app/actions/levels";
@@ -12,6 +13,7 @@ import { CURRICULUM, KING_LEVEL, TEST_PASS, TEST_PUZZLES, type CurriculumLevel }
 import LevelTest from "@/components/LevelTest";
 import LevelPractice from "@/components/LevelPractice";
 import MicroLesson from "@/components/MicroLesson";
+import { CharacterSays } from "@/components/Character";
 import { lessonForLevel } from "@/lib/microLessons";
 
 const GROUP_ICON: Record<CurriculumLevel["group"], string> = { pawn: "♙", knight: "♘", bishop: "♗", rook: "♖", queen: "♕", king: "♔" };
@@ -22,16 +24,25 @@ export default function LevelsPage() {
 
 function LevelsPageContent() {
     const t = useTranslations("Levels");
+    const locale = useLocale();
+    const { status: signedIn } = useSession();
+    const [failed, setFailed] = useState(false);
     const [mine, setMine] = useState<MyLevel | null>(null);
     const [selected, setSelected] = useState<CurriculumLevel | null>(null);
     const [mode, setMode] = useState<"lesson" | "practice" | "test">("lesson");
     const [round, setRound] = useState(0);
 
-    const load = () => getMyLevel().then(setMine).catch(() => undefined);
+    const load = () => getMyLevel().then(level => { setMine(level); setFailed(false); }).catch(() => setFailed(true));
     useEffect(() => {
-        void load();
-    }, []);
+        if (signedIn === "authenticated") void load();
+    }, [signedIn]);
 
+    if (!mine && (failed || signedIn === "unauthenticated")) return (
+        <main className="max-w-xl mx-auto p-6 space-y-4 text-center">
+            <CharacterSays who="lion" mood={failed ? "comfort" : "wave"}><p className="text-lg font-bold" role={failed ? "alert" : undefined}>{t(failed ? "loadError" : "signIn")}</p></CharacterSays>
+            <button type="button" onClick={() => failed ? void load() : void signIn("lichess", { callbackUrl: `/${locale}/levels` })} className="rounded-xl bg-blue-600 px-6 py-3 text-lg font-bold text-white hover:bg-blue-700">{t(failed ? "reload" : "signInButton")}</button>
+        </main>
+    );
     if (!mine) return <main className="max-w-5xl mx-auto p-6"><div className="h-64 rounded-lg bg-white dark:bg-gray-800 shadow animate-pulse" /></main>;
 
     const all = [...CURRICULUM, KING_LEVEL];

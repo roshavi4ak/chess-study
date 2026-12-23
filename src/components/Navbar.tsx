@@ -6,8 +6,10 @@ import { ChevronDown, LogOut, Menu, X } from "lucide-react";
 import { useCallback, useEffect, useId, useRef, useState, type KeyboardEvent } from "react";
 import { Link, usePathname } from "@/i18n/navigation";
 import { cn } from "@/lib/utils";
+import { isClubPlayer } from "@/lib/accountRoles";
 import LanguageSwitcher from "./LanguageSwitcher";
 import ClubSwitcher from "./ClubSwitcher";
+import EffectsMenu from "./EffectsMenu";
 
 const groups = [
     { label: "train", links: [{ href: "/puzzles", label: "puzzles" }, { href: "/openings", label: "openings" }] },
@@ -24,6 +26,7 @@ export default function Navbar() {
     const locale = useLocale();
     const pathname = usePathname();
     const { data: session } = useSession();
+    const parent = session?.user?.role === "PARENT";
     const [mobileOpen, setMobileOpen] = useState(false);
     const [openGroup, setOpenGroup] = useState<(typeof groups)[number]["label"] | null>(null);
     const menuId = useId();
@@ -63,7 +66,7 @@ export default function Navbar() {
     const navLink = (href: string, label: string, section = href) => (
         <Link
             href={href}
-            prefetch={href === "/homework" ? false : undefined}
+            prefetch={href === "/homework" || href === "/family" ? false : undefined}
             className={cn(controlClass, inSection(section) ? activeClass : inactiveClass)}
             aria-current={pathname === href ? "page" : undefined}
             onNavigate={closeMenus}
@@ -92,8 +95,8 @@ export default function Navbar() {
                 <div id={menuId} className={cn("min-w-0 basis-full flex-col pb-3 lg:flex lg:flex-1 lg:flex-row lg:items-center lg:justify-between lg:gap-4 lg:pb-0", mobileOpen ? "flex" : "hidden")}>
                     <ul className="space-y-1 lg:flex lg:items-center lg:gap-1 lg:space-y-0 lg:whitespace-nowrap">
                         <li>{navLink(session ? "/dashboard" : "/", t("home"))}</li>
-                        {session?.user?.role === "STUDENT" && <li>{navLink("/homework", t("homework"))}</li>}
-                        {session ? groups.map(({ label, links }) => {
+                        {isClubPlayer(session?.user?.role) && <li>{navLink("/homework", t("homework"))}</li>}
+                        {session && groups.map(({ label, links }) => {
                             const expanded = openGroup === label;
                             const active = links.some(({ href }) => inSection(href));
                             const groupId = `${menuId}-${label}`;
@@ -122,16 +125,21 @@ export default function Navbar() {
                                     </ul>
                                 </li>
                             );
-                        }) : <li>{navLink("/fun", t("fun"))}</li>}
+                        })}
+                        {!session && <li>{navLink("/fun", t("fun"))}</li>}
+                        {(!session || parent || session.user.role === "STUDENT") && (
+                            <li>{navLink("/family", t(session?.user?.role === "STUDENT" ? "family" : "parentDashboard"))}</li>
+                        )}
                         {session?.user?.role === "COACH" && (
                             <li>{navLink("/coach/dashboard", t("coachDashboard"), "/coach")}</li>
                         )}
                     </ul>
-                    <div className="mt-2 flex min-w-0 items-center gap-2 border-t border-gray-200 px-3 pt-2 lg:mt-0 lg:border-0 lg:px-0 lg:pt-0 dark:border-gray-700">
+                    <div className="relative mt-2 flex min-w-0 items-center gap-2 border-t border-gray-200 px-3 pt-2 lg:mt-0 lg:border-0 lg:px-0 lg:pt-0 dark:border-gray-700">
                         <label className="shrink-0">
                             <span className="sr-only">{t("language")}</span>
                             <LanguageSwitcher />
                         </label>
+                        <EffectsMenu className={cn(controlClass, inactiveClass, "shrink-0 lg:px-2")} />
                         {session ? (
                             <>
                                 <span className="min-w-0 max-w-40 truncate text-sm text-gray-700 dark:text-gray-200">
@@ -141,7 +149,7 @@ export default function Navbar() {
                                     type="button"
                                     aria-label={t("logout")}
                                     onClick={() => { closeMenus(); void signOut(); }}
-                                    className={cn(controlClass, inactiveClass, "shrink-0")}
+                                    className={cn(controlClass, inactiveClass, "shrink-0 lg:px-2")}
                                 >
                                     <LogOut className="size-5" aria-hidden="true" />
                                 </button>

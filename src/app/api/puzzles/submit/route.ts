@@ -3,6 +3,7 @@ import { prisma } from "@/lib/db";
 import { NextResponse } from "next/server";
 import { Glicko2, RatingData, MatchResult } from "@/lib/glicko2";
 import { puzzleChallengePoints } from "@/lib/puzzleChallenge";
+import { STARTING_PUZZLE_RATING } from "@/lib/puzzleDifficulty";
 import { puzzleMoveErrors } from "@/lib/attemptMoves";
 
 export async function POST(request: Request) {
@@ -70,7 +71,7 @@ export async function POST(request: Request) {
         if (success && moveErrors?.length) return new NextResponse("A successful attempt cannot contain mistakes", { status: 400 });
 
         const userRating: RatingData = {
-            rating: user.ratingPuzzle || 1500,
+            rating: user.ratingPuzzle ?? STARTING_PUZZLE_RATING,
             rd: user.puzzleRd || 350,
             volatility: user.puzzleVolatility || 0.06
         };

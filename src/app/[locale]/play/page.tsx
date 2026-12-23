@@ -3,7 +3,7 @@
 import { recordStudentActivity } from "@/lib/recordStudentActivity";
 import { useState, useRef, useEffect, useCallback } from "react";
 import { Chess } from "chess.js";
-import { signIn } from "next-auth/react";
+import { signIn, useSession } from "next-auth/react";
 import { Chessboard } from "react-chessboard";
 import type { PieceDropHandlerArgs, PieceHandlerArgs, ChessboardOptions } from "react-chessboard";
 import { getAvailableUsers, type AvailableUser } from "@/app/actions/users";
@@ -57,6 +57,8 @@ export default function PlayPage() {
 }
 
 function PlayContent() {
+    const { data: session, status: sessionStatus } = useSession();
+    const parentsOnly = session?.user?.role === "PARENT";
     const t = useTranslations("Play");
     const commonT = useTranslations("Common");
     const tGames = useTranslations("GameHistory");
@@ -218,16 +220,21 @@ function PlayContent() {
 
     // Initialize Lichess event stream
     useEffect(() => {
+        if (sessionStatus !== "authenticated") return;
+        let cancelled = false;
         const initLichessStream = async () => {
             const token = await getLichessAccessToken();
             const myLichessId = await getCurrentUserLichessId();
 
-            if (token && myLichessId) {
+            if (!cancelled && token && myLichessId) {
                 lichessTokenRef.current = token;
                 myLichessIdRef.current = myLichessId;
 
                 // Fetch available users
                 const users = await getAvailableUsers();
+                if (cancelled) return;
+                const isClubOpponent = (id: string | null | undefined) =>
+                    !!id && users.some(user => user.lichessId?.toLowerCase() === id.toLowerCase());
                 setAvailableUsers(users);
                 if (users.length > 0) {
                     setSelectedUser(users[0].id);
@@ -244,6 +251,7 @@ function PlayContent() {
                             // Filter out challenges I sent (where I'm the challenger)
                             if (challenge.status === 'created' &&
                                 challenge.destUser &&
+                                (!parentsOnly || isClubOpponent(challenge.challenger?.id)) &&
                                 challenge.challenger?.id?.toLowerCase() !== myLichessId.toLowerCase()) {
                                 // Incoming challenge from another user
                                 setIncomingChallenge({
@@ -256,6 +264,7 @@ function PlayContent() {
                                 });
                             }
                         } else if (event.type === 'gameStart') {
+                            if (parentsOnly && event.game.opponent?.ai == null && !isClubOpponent(event.game.opponent?.id)) return;
                             // Game started!
                             const gameId = event.game.id;
                             // Only connect if we're not already connected to avoid double-stream error
@@ -280,6 +289,7 @@ function PlayContent() {
         initLichessStream();
 
         return () => {
+            cancelled = true;
             if (lichessCleanupRef.current) {
                 lichessCleanupRef.current();
             }
@@ -287,7 +297,7 @@ function PlayContent() {
                 lichessEventCleanupRef.current();
             }
         };
-    }, [connectToLichessGame]);
+    }, [connectToLichessGame, parentsOnly, sessionStatus]);
 
     // Clock countdown effect - runs every 100ms to update the active player's clock
     useEffect(() => {

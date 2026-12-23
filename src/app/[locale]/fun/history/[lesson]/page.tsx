@@ -2,6 +2,7 @@ import Image from "next/image";
 import { notFound } from "next/navigation";
 import { getLocale, getTranslations } from "next-intl/server";
 import ChessHistoryQuiz from "@/components/ChessHistoryQuiz";
+import DeepBlueLesson from "@/components/DeepBlueLesson";
 import GameViewer from "@/components/GameViewer";
 import { Link } from "@/i18n/navigation";
 import { buildAnnotatedGame } from "@/lib/annotatedGame";
@@ -14,6 +15,7 @@ export default async function ChessHistoryLessonPage({ params }: { params: Promi
 
     const [activeLocale, t] = await Promise.all([getLocale(), getTranslations("ChessHistory")]);
     const locale = activeLocale === "bg" ? "bg" : "en";
+    if (lesson.format === "deep-blue") return <DeepBlueLesson locale={locale} />;
     const [featuredReplay, ...additionalReplays] = lesson.replays;
     const quiz = lesson.quiz.map(({ prompt, options, correctOption, explanation }) => ({
         prompt: prompt[locale],

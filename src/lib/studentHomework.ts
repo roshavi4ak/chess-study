@@ -4,6 +4,7 @@ import { prisma } from "./db";
 import { sofiaMidnight } from "./leaderboardWeeks";
 import { loadHomeworkActivity, toAssignmentRecord } from "./progressHistory";
 import { addDays, sofiaDay } from "./reviewSchedule";
+import { PARENTS_CLUB_ID } from "./accountRoles";
 
 export const HOMEWORK_COMPARISON_DAYS = 84;
 const MIN_OTHER_STUDENTS = 5;
@@ -36,8 +37,8 @@ export function homeworkTotals(assignments: StudentHomework[]) {
     }), { assigned: 0, complete: 0, onTime: 0 });
 }
 
-export async function loadStudentHomework(studentId: string, today: string): Promise<{ items: ClubHomework[]; clubs: ClubNames }> {
-    const memberships = await prisma.clubMembership.findMany({
+export async function loadStudentHomework(studentId: string, today: string, database: Prisma.TransactionClient = prisma): Promise<{ items: ClubHomework[]; clubs: ClubNames }> {
+    const memberships = await database.clubMembership.findMany({
         where: { userId: studentId },
         select: { clubId: true, createdAt: true, club: { select: { name: true } } },
     });
@@ -46,7 +47,7 @@ export async function loadStudentHomework(studentId: string, today: string): Pro
     ]));
     const clubs = new Map(memberships.map(({ clubId, club }) => [clubId, club.name]));
     if (!clubs.size) return { items: [], clubs };
-    const rows = await prisma.assignment.findMany({
+    const rows = await database.assignment.findMany({
         where: { clubId: { in: [...clubs.keys()] }, OR: [{ studentId: null }, { studentId }] },
         include: { practice: { select: { name: true } } },
         orderBy: [{ dueOn: "desc" }, { createdAt: "desc" }],
@@ -58,7 +59,7 @@ export async function loadStudentHomework(studentId: string, today: string): Pro
         if (assignment.studentId === null && assignment.dueOn < membership.joined) return [];
         return [{ ...assignment, clubName: membership.name }];
     });
-    const history = await loadHomeworkActivity([studentId], assignments);
+    const history = await loadHomeworkActivity([studentId], assignments, database);
     return { items: homeworkProgress(assignments, history, studentId, today), clubs };
 }
 
@@ -66,14 +67,15 @@ export async function loadHomeworkComparison(studentId: string, clubs: ClubNames
     const since = addDays(today, -HOMEWORK_COMPARISON_DAYS);
     const ownClubs = [...clubs.keys()];
     const dueOn = { gte: calendarDate(since), lt: calendarDate(today) };
-    const student = { id: { not: studentId }, role: "STUDENT" } as const;
+    const parents = clubs.has(PARENTS_CLUB_ID);
+    const student = { id: { not: studentId }, role: parents ? "PARENT" : "STUDENT" } as const;
     const membershipSelect = { clubId: true, userId: true, createdAt: true } as const;
     const [clubMembers, otherMembers] = await Promise.all([
         prisma.clubMembership.findMany({
             where: { clubId: { in: ownClubs }, user: student },
             select: { ...membershipSelect, user: { select: { name: true } } },
         }),
-        prisma.clubMembership.findMany({
+        parents ? [] : prisma.clubMembership.findMany({
             where: {
                 clubId: { notIn: ownClubs },
                 club: { assignments: { some: { dueOn } } },

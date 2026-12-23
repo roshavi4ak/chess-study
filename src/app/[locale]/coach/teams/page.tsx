@@ -1,4 +1,4 @@
-import { getCoachContext } from "@/lib/clubAccess";
+import { getViewer, isSiteAdmin } from "@/lib/clubAccess";
 import { redirect } from "next/navigation";
 import { getTranslations } from "next-intl/server";
 import { Link } from "@/i18n/navigation";
@@ -9,8 +9,8 @@ import ClubTeamLibrary from "@/components/ClubTeamLibrary";
 import { ChallengeCard, ClubGoalCard } from "@/components/ChallengeBoard";
 
 export default async function CoachTeamsPage() {
-    const coach = await getCoachContext();
-    if (!coach) redirect("/dashboard");
+    const viewer = await getViewer();
+    if (viewer?.role !== "COACH" || (!viewer.clubId && !isSiteAdmin(viewer.lichessId))) redirect("/dashboard");
 
     const [t, club, options] = await Promise.all([getTranslations("Teams"), getClubChallenges(true), getTeamPlanningOptions()]);
     const students = options.students.map(({ id, name }) => ({ id, name }));

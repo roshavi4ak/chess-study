@@ -2,6 +2,7 @@
 
 import { useTranslations } from "next-intl";
 import type { ClubChoice } from "@/lib/clubScope";
+import { PARENTS_CLUB_ID } from "@/lib/accountRoles";
 
 export default function ClubScopePicker({ clubs, value, onChange }: { clubs: ClubChoice[]; value: string[]; onChange(ids: string[]): void }) {
     const t = useTranslations("Teams");
@@ -10,7 +11,11 @@ export default function ClubScopePicker({ clubs, value, onChange }: { clubs: Clu
         <legend className="px-1 text-sm font-bold">{t("participatingClubs")}</legend>
         <div className="flex flex-wrap gap-x-5 gap-y-2">
             {clubs.map(club => <label key={club.id} className="inline-flex min-w-0 items-center gap-2 text-sm">
-                <input type="checkbox" checked={value.includes(club.id)} onChange={event => onChange(event.target.checked ? [...value, club.id] : value.filter(id => id !== club.id))} />
+                <input type="checkbox" checked={value.includes(club.id)} onChange={event => {
+                    if (!event.target.checked) onChange(value.filter(id => id !== club.id));
+                    else if (club.id === PARENTS_CLUB_ID) onChange([club.id]);
+                    else onChange([...value.filter(id => id !== PARENTS_CLUB_ID), club.id]);
+                }} />
                 <span className="break-words">{club.name}</span>
             </label>)}
         </div>

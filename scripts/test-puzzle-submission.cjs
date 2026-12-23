@@ -33,6 +33,7 @@ const { POST } = loadSource('../src/app/api/puzzles/submit/route.ts', {
     } },
     '@/lib/glicko2': loadSource('../src/lib/glicko2.ts'),
     '@/lib/puzzleChallenge': loadSource('../src/lib/puzzleChallenge.ts'),
+    '@/lib/puzzleDifficulty': loadSource('../src/lib/puzzleDifficulty.ts'),
     '@/lib/attemptMoves': loadSource('../src/lib/attemptMoves.ts', { './puzzleLearning': loadSource('../src/lib/puzzleLearning.ts') }),
     'next/server': { NextResponse: Response },
 });
@@ -106,7 +107,7 @@ for (const success of [false, true]) {
     });
 }
 
-for (const [difference, expected] of [[-1000, 0], [-401, 0], [-400, 5], [-201, 5], [-200, 10], [0, 10], [200, 10], [201, 15], [1000, 15]]) {
+for (const [difference, expected] of [[-1000, 0], [-701, 0], [-700, 5], [-501, 5], [-500, 10], [-300, 10], [0, 10], [200, 10], [201, 15], [1000, 15]]) {
     test(`first solve at difficulty difference ${difference} earns ${expected} challenge points`, async () => {
         puzzle.rating = user.ratingPuzzle + difference;
         const result = await (await submit({ puzzleId: 'puzzle', success: true })).json();

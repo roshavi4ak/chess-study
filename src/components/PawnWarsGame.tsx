@@ -10,6 +10,7 @@ import { applyPawnMove, computerPawnMove, pawnMoves, pawnWinner, type PawnPositi
 import { useActivityChessnut } from "@/hooks/useActivityChessnut";
 import { movedPieces, piecesPlacement } from "@/lib/chessnut";
 import ActivityBoardPanel from "./ActivityBoardPanel";
+import { playSound } from "@/lib/sounds";
 
 // Pawns only: the child plays White against the computer. First pawn to the far side wins.
 export default function PawnWarsGame({ level, onComplete }: { level: PawnWarsLevel; onComplete: (stars: number, moves: number) => void }) {
@@ -26,6 +27,7 @@ export default function PawnWarsGame({ level, onComplete }: { level: PawnWarsLev
     function onSquareClick({ square }: { square: string }) {
         if (board.enabled || winner || position.turn !== "w") return;
         if (selected && options.includes(square)) {
+            playSound(position.black.includes(square) ? "capture" : "move");
             setPosition(applyPawnMove(position, { from: selected, to: square }));
             setMoves(value => value + 1);
             setSelected(null);
@@ -52,7 +54,9 @@ export default function PawnWarsGame({ level, onComplete }: { level: PawnWarsLev
         if (winner || position.turn !== "b" || !board.ready) return;
         const timer = setTimeout(() => {
             const move = computerPawnMove(position);
-            if (move) setPosition(applyPawnMove(position, move));
+            if (!move) return;
+            playSound(position.white.includes(move.to) ? "capture" : "move");
+            setPosition(applyPawnMove(position, move));
         }, 500);
         return () => clearTimeout(timer);
     }, [position, winner, board.ready]);

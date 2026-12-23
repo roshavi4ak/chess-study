@@ -3,7 +3,7 @@
 import { auth } from "@/auth";
 import { prisma } from "@/lib/db";
 import { getLeaderboardWeek } from "@/lib/leaderboardWeeks";
-import { clubStudentsWhere } from "@/lib/clubScope";
+import { clubPlayersWhere } from "@/lib/clubScope";
 import type { Prisma } from "@prisma/client";
 
 export interface WeeklyWinner {
@@ -24,7 +24,7 @@ export interface AllTimeWinner {
 
 // Winners are picked among the children of the viewer's club only.
 async function viewerClubStudents(): Promise<Prisma.UserWhereInput> {
-  return clubStudentsWhere((await auth())?.user?.clubId);
+  return clubPlayersWhere((await auth())?.user?.clubId);
 }
 
 async function puzzleWinnersForWeek(start: Date, end: Date, take: number, students: Prisma.UserWhereInput) {

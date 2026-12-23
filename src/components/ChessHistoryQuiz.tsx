@@ -4,7 +4,21 @@ import { useId, useRef, useState } from "react";
 import { useTranslations } from "next-intl";
 import type { HistoryQuizQuestion } from "@/lib/chessHistory";
 
-export default function ChessHistoryQuiz({ questions }: { questions: HistoryQuizQuestion[] }) {
+function sample(bank: HistoryQuizQuestion[], size: number) {
+    const copy = bank.slice();
+    for (let i = copy.length - 1; i > 0; i--) {
+        const j = Math.floor(Math.random() * (i + 1));
+        [copy[i], copy[j]] = [copy[j], copy[i]];
+    }
+    return copy.slice(0, size);
+}
+
+export default function ChessHistoryQuiz({ questions: bank, draw }: {
+    questions: HistoryQuizQuestion[];
+    draw?: { size: number; start: string };
+}) {
+    const [selection, setSelection] = useState<HistoryQuizQuestion[] | null>(null);
+    const questions = selection ?? bank;
     const t = useTranslations("ChessHistory");
     const id = useId();
     const heading = useRef<HTMLHeadingElement>(null);
@@ -18,7 +32,10 @@ export default function ChessHistoryQuiz({ questions }: { questions: HistoryQuiz
             <h2 id={`${id}-title`} ref={heading} tabIndex={-1}
                 className="font-serif text-3xl font-semibold text-stone-950 dark:text-stone-50">{t("quiz")}</h2>
             <p className="text-stone-700 dark:text-stone-300">{t("quizHint")}</p>
-            <form className="space-y-5" onSubmit={event => {
+            {draw && !selection ? (
+                <button className="rounded-lg bg-blue-700 px-5 py-3 font-semibold text-white"
+                    onClick={() => setSelection(sample(bank, draw.size))}>{draw.start}</button>
+            ) : <form className="space-y-5" onSubmit={event => {
                 event.preventDefault();
                 if (ready) setSubmitted(true);
             }}>
@@ -45,7 +62,12 @@ export default function ChessHistoryQuiz({ questions }: { questions: HistoryQuiz
                 <div className="flex flex-wrap items-center gap-4">
                     {submitted ? (
                         <button type="button"
-                            onClick={() => { setAnswers({}); setSubmitted(false); heading.current?.focus(); }}
+                            onClick={() => {
+                                if (draw) setSelection(sample(bank, draw.size));
+                                setAnswers({});
+                                setSubmitted(false);
+                                heading.current?.focus();
+                            }}
                             className="min-h-11 rounded-lg border border-blue-600 px-4 text-sm font-semibold text-blue-700 hover:bg-blue-50 dark:border-blue-400 dark:text-blue-200 dark:hover:bg-blue-950">
                             {t("tryAgain")}
                         </button>
@@ -59,7 +81,7 @@ export default function ChessHistoryQuiz({ questions }: { questions: HistoryQuiz
                         {submitted && t("score", { correct: score, total: questions.length })}
                     </p>
                 </div>
-            </form>
+            </form>}
         </section>
     );
 }

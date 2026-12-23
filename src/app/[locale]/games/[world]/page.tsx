@@ -3,7 +3,7 @@
 import { recordStudentActivity } from "@/lib/recordStudentActivity";
 import { ChessnutSession } from "@/components/ChessnutSession";
 
-import { use, useEffect, useState } from "react";
+import { use, useEffect, useRef, useState } from "react";
 import { useTranslations } from "next-intl";
 import { Lock } from "lucide-react";
 import { Link } from "@/i18n/navigation";
@@ -12,6 +12,9 @@ import { WORLDS, levelOpen, miniKey } from "@/lib/miniGames";
 import MiniBoardGame from "@/components/MiniBoardGame";
 import PawnWarsGame from "@/components/PawnWarsGame";
 import MiniPuzzleGame from "@/components/MiniPuzzleGame";
+import { CharacterSays } from "@/components/Character";
+import { ResultCheer, StarRow } from "@/components/Celebration";
+import { motionAllowed } from "@/lib/effects";
 
 const starRow = (count: number) => "★".repeat(count) + "☆".repeat(3 - count);
 
@@ -31,6 +34,12 @@ function WorldPageContent({ params }: { params: Promise<{ world: string }> }) {
     useEffect(() => {
         getPersonalBests().then(bests => setStars(bests.byKey)).catch(() => undefined);
     }, []);
+
+    // On a phone the result sits below the board; bring it into view so the child sees the stars arrive.
+    const resultBox = useRef<HTMLDivElement>(null);
+    useEffect(() => {
+        if (result) resultBox.current?.scrollIntoView({ block: "nearest", behavior: motionAllowed() ? "smooth" : "auto" });
+    }, [result]);
 
     if (!world) return <main className="max-w-xl mx-auto p-6"><Link href="/games" className="text-blue-600 hover:underline">← {t("allWorlds")}</Link></main>;
 
@@ -65,7 +74,7 @@ function WorldPageContent({ params }: { params: Promise<{ world: string }> }) {
                 <h1 className="text-3xl font-bold text-gray-900 dark:text-white"><span aria-hidden>{world.icon}</span> {t(`${world.id}Name`)}</h1>
                 <Link href="/games" className="text-blue-600 dark:text-blue-400 hover:underline">← {t("allWorlds")}</Link>
             </div>
-            <div className="rounded-2xl bg-amber-50 dark:bg-amber-900/30 p-4 text-amber-950 dark:text-amber-50 text-lg">💬 {t(`${world.id}Story`)}</div>
+            <CharacterSays who="rook" mood="wave" className="text-lg"><p>{t(`${world.id}Story`)}</p></CharacterSays>
 
             <div className="flex flex-wrap gap-2">
                 {world.levels.map((entry, index) => {
@@ -89,9 +98,9 @@ function WorldPageContent({ params }: { params: Promise<{ world: string }> }) {
                         {level.type === "puzzles" && <MiniPuzzleGame key={round} level={level} onComplete={onComplete} />}
                     </div>
                     {result !== null && result > 0 && (
-                        <div className="bg-white dark:bg-gray-800 rounded-2xl shadow p-6 text-center space-y-3 h-fit">
-                            <p className="text-5xl text-amber-500 tracking-widest">{starRow(result)}</p>
-                            <p className="text-xl font-bold">{result === 3 ? t("perfect") : t("wellDone")}</p>
+                        <div ref={resultBox} className="bg-white dark:bg-gray-800 rounded-2xl shadow p-6 text-center space-y-3 h-fit">
+                            <StarRow key={round} earned={result} />
+                            <ResultCheer who="rook" confetti={result === 3}><p className="text-lg font-bold">{result === 3 ? t("perfect") : t("wellDone")}</p></ResultCheer>
                             <div className="flex flex-wrap justify-center gap-2">
                                 <button type="button" onClick={() => open(levelIndex!)} className="px-4 py-2 rounded-lg bg-gray-100 dark:bg-gray-700 font-medium">{t("playAgain")}</button>
                                 {hasNext && <button type="button" onClick={() => open(levelIndex! + 1)} className="px-4 py-2 rounded-lg bg-green-600 text-white font-bold">{t("nextLevel")} →</button>}

@@ -24,3 +24,51 @@ body {
   color: var(--foreground);
   font-family: Arial, Helvetica, sans-serif;
 }
+
+/* Learning effects. Every moving class starts with "fx-", so one rule below can switch all of them off. */
+@keyframes fx-alarm { 0%, 100% { opacity: 1; } 50% { opacity: 0.35; } }
+@keyframes fx-fall-off {
+  0% { transform: rotate(0); }
+  30% { transform: rotate(24deg); }
+  45% { transform: rotate(18deg); }
+  100% { transform: translate(35%, 190%) rotate(125deg); opacity: 0; }
+}
+@keyframes fx-tip-over { 0% { transform: rotate(0); } 60% { transform: rotate(94deg); } 80% { transform: rotate(84deg); } 100% { transform: rotate(90deg); } }
+@keyframes fx-star { 0% { transform: translateY(-3.5rem) rotate(-200deg) scale(0.2); opacity: 0; } 70% { transform: translateY(0) rotate(12deg) scale(1.35); opacity: 1; } 100% { transform: none; opacity: 1; } }
+@keyframes fx-pop { 0% { transform: scale(0.6); opacity: 0; } 65% { transform: scale(1.08); opacity: 1; } 100% { transform: none; opacity: 1; } }
+@keyframes fx-confetti { 0% { transform: translate3d(0, -12vh, 0) rotate(0); opacity: 1; } 85% { opacity: 1; } 100% { transform: translate3d(var(--drift), 105vh, 0) rotate(var(--spin)); opacity: 0; } }
+@keyframes fx-flip { 0% { transform: rotateY(180deg); } 60% { transform: rotateY(-14deg); } 100% { transform: rotateY(0); } }
+@keyframes fx-wave { 0%, 100% { transform: rotate(-8deg); } 50% { transform: rotate(26deg); } }
+@keyframes fx-cheer { 0%, 100% { transform: translateY(0) rotate(0); } 30% { transform: translateY(-14%) rotate(-5deg); } 60% { transform: translateY(0) rotate(3deg); } }
+@keyframes fx-nod { 0%, 100% { transform: translateY(0); } 50% { transform: translateY(6%) rotate(-3deg); } }
+@keyframes fx-hop { 0%, 100% { transform: translateY(0); } 50% { transform: translateY(-130%); } }
+@keyframes fx-glow { 0%, 100% { box-shadow: 0 0 0 0 rgb(34 197 94 / 0.55); } 60% { box-shadow: 0 0 0 0.7rem rgb(34 197 94 / 0); } }
+@keyframes fx-draw { from { stroke-dashoffset: 1; } to { stroke-dashoffset: 0; } }
+@keyframes fx-link { from { transform: scale(0); opacity: 0; } to { transform: scale(1); opacity: 1; } }
+@keyframes fx-door { from { transform: scaleX(1); } to { transform: scaleX(0.12); } }
+
+@keyframes fx-fade { from { opacity: 0; } to { opacity: 1; } }
+
+.fx-fade { animation: fx-fade 0.3s ease-out both; }
+.fx-alarm { animation: fx-alarm 0.5s ease-in-out 2; }
+.fx-fall-off { animation: fx-fall-off 1s 0.3s ease-in both; transform-origin: 75% 90%; }
+.fx-tip-over { animation: fx-tip-over 0.8s 0.3s ease-in both; transform-origin: 50% 58%; }
+.fx-star { animation: fx-star 0.55s ease-out both; }
+.fx-pop { animation: fx-pop 0.35s ease-out both; }
+.fx-confetti { animation: fx-confetti 2.6s cubic-bezier(0.3, 0.2, 0.6, 1) both; }
+.fx-flip { animation: fx-flip 0.8s ease-out both; }
+.fx-wave { animation: fx-wave 0.55s ease-in-out 4 both; transform-origin: 50% 100%; }
+.fx-cheer { animation: fx-cheer 0.55s ease-in-out 4; }
+.fx-nod { animation: fx-nod 0.7s ease-in-out 2; }
+.fx-hop { animation: fx-hop 0.42s cubic-bezier(0.3, 0, 0.7, 1) both; }
+.fx-travel { transition: left 0.42s cubic-bezier(0.3, 0, 0.7, 1); }
+.fx-glow { animation: fx-glow 1.6s ease-out 5; }
+.fx-draw { stroke-dasharray: 1; animation: fx-draw 0.7s ease-out both; }
+.fx-link { transform-box: fill-box; transform-origin: center; animation: fx-link 0.25s ease-out both; }
+.fx-door { transform-box: fill-box; animation: fx-door 0.9s ease-in-out both; }
+
+/* Without movement every effect jumps straight to its last frame, so nothing is lost but the motion. */
+html[data-motion="off"] [class*="fx-"] { animation-duration: 1ms !important; animation-delay: 0s !important; animation-iteration-count: 1 !important; transition: none !important; }
+@media (prefers-reduced-motion: reduce) {
+  html:not([data-motion="on"]) [class*="fx-"] { animation-duration: 1ms !important; animation-delay: 0s !important; animation-iteration-count: 1 !important; transition: none !important; }
+}

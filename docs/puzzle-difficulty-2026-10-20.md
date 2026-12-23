@@ -1,5 +1,7 @@
 # Puzzle rating controls
 
+> Updated 23 December 2026: the default range and target described below were made easier. See [learning-motion-2026-12-23.md](learning-motion-2026-12-23.md).
+
 Normal automatic puzzle selection now uses the student's latest database rating and a bounded relative range. Defaults are **rating through rating +300**, with a preferred target at **rating +100**. Selection uses new, unattempted puzzles; neither exhausted topics nor narrowly populated topics silently widen the range or return retries. Client-supplied ratings and user IDs are ignored.
 
 Coaches configure each student's minimum/maximum offsets, preferred target and permission to choose a target under **Coach → student profile → Puzzles**. Students use **Puzzle difficulty** on the puzzles page or current puzzle screen. Presets target their own rating, +100 or +300; a numeric preference is also allowed inside the coach's limits. Limits follow rating changes automatically. Offsets are whole numbers between −600 and +1000; a preferred target must lie within the configured limits.

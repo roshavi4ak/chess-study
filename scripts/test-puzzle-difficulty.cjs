@@ -14,11 +14,30 @@ function loadSource(relative, overrides = {}) {
     return mod.exports;
 }
 const policy = loadSource('../src/lib/puzzleDifficulty.ts');
-test('default selection follows the latest rating, prefers +100, and never selects below the student', () => {
-    assert.deepEqual(policy.puzzleRatingRange(1363, null), { ...policy.DEFAULT_PUZZLE_DIFFICULTY, studentRating: 1363, min: 1363, max: 1663, target: 1463 });
-    assert.equal(policy.puzzleRatingRange(1410, null).target, 1510);
-    assert.equal(policy.puzzleRatingRange(null, null).studentRating, 1500);
+test('default selection follows the latest rating and aims 300 points below the student', () => {
+    assert.deepEqual(policy.puzzleRatingRange(1363, null), { ...policy.DEFAULT_PUZZLE_DIFFICULTY, studentRating: 1363, min: 863, max: 1663, target: 1063 });
+    assert.equal(policy.puzzleRatingRange(1410, null).target, 1110);
+    assert.equal(policy.puzzleRatingRange(null, null).studentRating, 800, 'a child without a rating starts low');
     assert.equal(policy.puzzleRatingRange(0, null).studentRating, 0, 'zero is not a missing rating');
+});
+test('about one puzzle in five is near the child own level, always inside the limits', () => {
+    const range = policy.puzzleRatingRange(1363, null);
+    assert.equal(policy.selectionTarget(range, 0.2), 1063);
+    assert.equal(policy.selectionTarget(range, 0.99), 1063);
+    assert.equal(policy.selectionTarget(range, 0), 1363);
+    const capped = policy.puzzleRatingRange(1363, { minOffset: -500, maxOffset: -200, preferredOffset: -300, allowStudentChoice: true });
+    assert.equal(policy.selectionTarget(capped, 0), 1163, 'the coach limit wins');
+    const brave = policy.puzzleRatingRange(1363, { minOffset: 0, maxOffset: 500, preferredOffset: 300, allowStudentChoice: true });
+    assert.equal(policy.selectionTarget(brave, 0), 1663, 'a child who asked for harder puzzles keeps that target');
+});
+test('settings saved under the old default follow the new one, unless the child asked for harder puzzles or a coach decided', () => {
+    const old = preferredOffset => policy.puzzleDifficulty({ minOffset: 0, maxOffset: 300, preferredOffset, allowStudentChoice: true });
+    for (const offset of [0, 10, 100]) assert.deepEqual(old(offset), policy.DEFAULT_PUZZLE_DIFFICULTY);
+    assert.deepEqual(old(300), { ...policy.DEFAULT_PUZZLE_DIFFICULTY, preferredOffset: 300 });
+    const locked = { minOffset: 0, maxOffset: 300, preferredOffset: 100, allowStudentChoice: false };
+    assert.deepEqual(policy.puzzleDifficulty(locked), locked);
+    const chosen = { minOffset: 0, maxOffset: 300, preferredOffset: 0, allowStudentChoice: true };
+    assert.deepEqual(policy.puzzleDifficulty(policy.storedPuzzleDifficulty(chosen)), chosen, 'the same limits saved now are a real decision');
 });
 test('coach settings reject invalid bounds and unsupported targets; malformed storage uses safe defaults', () => {
     for (const change of [{ minOffset: -601 }, { maxOffset: 1001 }, { minOffset: 301 }, { preferredOffset: 301 }, { preferredOffset: NaN }, { preferredOffset: 0.5 }, { maxOffset: '300' }, { allowStudentChoice: 'true' }]) {
@@ -38,7 +57,8 @@ function selection({ user = { ratingPuzzle: 1363, puzzleDifficulty: null }, rows
             $queryRaw: async query => { queries.push(query); return rows; },
         } },
     });
-    return { ...service, queries, users };
+    // A fixed roll keeps the usual target; the harder one is tested separately.
+    return { getNextPuzzleSelection: (options, roll = 0.5) => service.getNextPuzzleSelection(options, () => roll), queries, users };
 }
 test('automatic puzzle SQL has hard limits, an unseen-only condition, topic and current-puzzle exclusions', async () => {
     const service = selection({ rows: [{ name: 'new-puzzle' }] });
@@ -51,14 +71,23 @@ test('automatic puzzle SQL has hard limits, an unseen-only condition, topic and 
     assert.match(query.sql, /p\.rating BETWEEN \? AND \?/);
     assert.match(query.sql, /NOT EXISTS/); assert.match(query.sql, /ANY\(p.tags\)/);
     assert.match(query.sql, /p\.name !=/); assert.match(query.sql, /ABS\(p.rating - \?\)/);
-    assert.deepEqual(query.values, [1363, 1663, 'student', "fork' OR true --", 'current', 1463]);
+    assert.deepEqual(query.values, [863, 1663, 'student', "fork' OR true --", 'current', 1063]);
     assert(!query.sql.includes("fork' OR true"), 'filters are parameterized');
 });
 test('an exhausted or rare topic returns no puzzle without widening limits or repeating solved positions', async () => {
     const service = selection();
     const result = await service.getNextPuzzleSelection({ userId: 'student', tag: 'rare' });
     assert.equal(result.name, null); assert.equal(service.queries.length, 1);
-    assert.equal(result.range.min, 1363); assert.equal(result.range.max, 1663);
+    assert.equal(result.range.min, 863); assert.equal(result.range.max, 1663);
+});
+test('the harder puzzle changes only the target, and a rare topic takes a close puzzle instead of a far one', async () => {
+    const service = selection({ rows: [{ name: 'near', rating: 1100 }, { name: 'far', rating: 1650 }] });
+    assert.equal((await service.getNextPuzzleSelection({ userId: 'student' }, 0.9)).name, 'near');
+    const sparse = selection({ rows: Array.from({ length: 50 }, (_, index) => ({ name: `p${index}`, rating: 1300 + index })) });
+    assert.equal((await sparse.getNextPuzzleSelection({ userId: 'student' }, 0.99)).name, 'p9', 'one of the ten closest');
+    const stretch = selection({ rows: [{ name: 'level', rating: 1360 }] });
+    await stretch.getNextPuzzleSelection({ userId: 'student' }, 0.1);
+    assert.deepEqual(stretch.queries[0].values, [863, 1663, 'student', 1363]);
 });
 test('coach bounds and student preference drive selection; guests retain a bounded default', async () => {
     const settings = { minOffset: -100, maxOffset: 500, preferredOffset: 300, allowStudentChoice: true };
@@ -66,7 +95,7 @@ test('coach bounds and student preference drive selection; guests retain a bound
     const result = await service.getNextPuzzleSelection({ userId: 'student' });
     assert.equal(result.range.min, 1800); assert.equal(result.range.max, 2400); assert.equal(result.range.target, 2200);
     const guest = selection(); const anonymous = await guest.getNextPuzzleSelection({});
-    assert.equal(guest.users.length, 0); assert.equal(anonymous.range.min, 1500); assert.equal(anonymous.range.max, 1800);
+    assert.equal(guest.users.length, 0); assert.equal(anonymous.range.min, 300); assert.equal(anonymous.range.max, 1100);
 });
 for (const routeName of ['next', 'random']) test(`${routeName} API ignores client user/rating overrides and prevents caching`, async () => {
     let selected;
@@ -100,9 +129,9 @@ test('students save only a target inside their coach limits, retaining permissio
     const a = actions(); const result = await a.savePuzzleDifficulty({ preferredOffset: 300 });
     assert.equal(result.view.target, 1663);
     assert.equal(a.writes[0].where.id, 'me');
-    assert.deepEqual(a.writes[0].data.puzzleDifficulty, { ...policy.DEFAULT_PUZZLE_DIFFICULTY, preferredOffset: 300 });
+    assert.deepEqual(a.writes[0].data.puzzleDifficulty, { ...policy.DEFAULT_PUZZLE_DIFFICULTY, preferredOffset: 300, version: 2 });
     assert.deepEqual(a.calls, ['lock', 'read', 'write']);
-    for (const payload of [{ preferredOffset: -1 }, { preferredOffset: 301 }, { preferredOffset: 100, minOffset: -600 }, { preferredOffset: 100, allowStudentChoice: true }]) {
+    for (const payload of [{ preferredOffset: -501 }, { preferredOffset: 301 }, { preferredOffset: 100, minOffset: -600 }, { preferredOffset: 100, allowStudentChoice: true }]) {
         const denied = actions(); assert.equal((await denied.savePuzzleDifficulty(payload)).error, 'invalid'); assert.equal(denied.writes.length, 0);
     }
 });
@@ -116,7 +145,7 @@ test('student access to another account and signed-out access are denied without
 test('coach limits and lock are enforced even when they changed after the student opened settings', async () => {
     const a = actions({ onLock: () => ({ ...policy.DEFAULT_PUZZLE_DIFFICULTY, allowStudentChoice: false }) });
     assert.equal((await a.savePuzzleDifficulty({ preferredOffset: 300 })).error, 'locked'); assert.equal(a.writes.length, 0);
-    const tighter = actions({ onLock: () => ({ minOffset: 0, maxOffset: 100, preferredOffset: 100, allowStudentChoice: true }) });
+    const tighter = actions({ onLock: () => ({ minOffset: 0, maxOffset: 100, preferredOffset: 100, allowStudentChoice: true, version: 2 }) });
     assert.equal((await tighter.savePuzzleDifficulty({ preferredOffset: 300 })).error, 'invalid'); assert.equal(tighter.writes.length, 0);
 });
 test('coaches can set a student policy and lock choice, but cannot use student management to edit other coaches', async () => {

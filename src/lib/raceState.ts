@@ -1,5 +1,6 @@
 import { activityTasks, contestKind, taskPosition, type ActivityKind, type ActivityTask, type TaskPosition } from "@/lib/activityContest";
 import { prisma } from "@/lib/db";
+import { PARENTS_CLUB_ID } from "@/lib/accountRoles";
 import { loadPuzzlesInOrder } from "@/lib/puzzleQueries";
 import { racePhase, rankRacers, type RacePhase } from "@/lib/puzzleRace";
 import type { LadderPuzzle } from "@/lib/puzzleLadder";
@@ -92,7 +93,13 @@ export async function recordFinishedRace(raceId: string) {
 export async function getRaceView(code: string, userId: string, cursor?: { id: string; since: Date }): Promise<RaceView | null> {
     const race = await prisma.puzzleRace.findFirst({ where: { code }, orderBy: { createdAt: "desc" }, include: raceRelations, omit: { settings: true } });
     if (!race) return null;
-    if (!race.clubId || !(await prisma.clubMembership.findUnique({ where: { userId_clubId: { userId, clubId: race.clubId } }, select: { userId: true } }))) return null;
+    if (!race.clubId || !(await prisma.clubMembership.findUnique({
+        where: {
+            userId_clubId: { userId, clubId: race.clubId },
+            user: { role: race.clubId === PARENTS_CLUB_ID ? "PARENT" : { not: "PARENT" } },
+        },
+        select: { userId: true },
+    }))) return null;
     const now = new Date();
     const phase = racePhase(race, now);
     if (phase === "finished" && !race.recorded) await recordFinishedRace(race.id);

@@ -1,19 +1,23 @@
 "use client";
 
 import { useMemo, useState } from "react";
-import { Chessboard } from "react-chessboard";
+import { Chessboard, defaultPieces } from "react-chessboard";
 import { useTranslations } from "next-intl";
 import { Lightbulb, RotateCcw } from "lucide-react";
 import { boardStars, guardedSquares, legalTargets, playMove, solve, startState, type BlackPiece, type BoardLevel, type BoardState } from "@/lib/miniGames";
 import { useActivityChessnut } from "@/hooks/useActivityChessnut";
 import { movedPieces, piecesPlacement } from "@/lib/chessnut";
 import ActivityBoardPanel from "./ActivityBoardPanel";
+import { squareBox } from "./MistakePlayback";
+import { CharacterSays } from "./Character";
+import { playSound } from "@/lib/sounds";
 
 const OVERLAY: React.CSSProperties = { position: "absolute", inset: 0, display: "flex", alignItems: "center", justifyContent: "center", pointerEvents: "none", fontSize: "min(7vw, 2.6rem)" };
 
 // One white piece collecting apples, reaching the star or capturing black pieces. No losing: try again any time.
 export default function MiniBoardGame({ level, onComplete }: { level: BoardLevel; onComplete: (stars: number, moves: number) => void }) {
     const t = useTranslations("MiniGames");
+    const tCheer = useTranslations("Cheer");
     const [state, setState] = useState<BoardState>(() => startState(level));
     const [tries, setTries] = useState(0);
     const [capturedBy, setCapturedBy] = useState<BlackPiece | null>(null);
@@ -38,6 +42,8 @@ export default function MiniBoardGame({ level, onComplete }: { level: BoardLevel
         if (!outcome) return false;
         setHint(null);
         setState(outcome.state);
+        const collected = outcome.state.collected.length > state.collected.length || level.star === square;
+        playSound(outcome.result === "caught" ? "tryAgain" : outcome.state.captured.length > state.captured.length ? "capture" : collected ? "star" : "move");
         if (outcome.result === "caught") setCapturedBy(outcome.capturedBy);
         if (outcome.result === "won") {
             setWon(true);
@@ -76,6 +82,7 @@ export default function MiniBoardGame({ level, onComplete }: { level: BoardLevel
         completion: won ? `${level.id}:${tries}` : undefined,
     });
 
+    const Caught = caught ? defaultPieces?.[`w${level.piece}`] : undefined;
     return (
         <div className="space-y-3">
             <ActivityBoardPanel board={board} />
@@ -107,10 +114,12 @@ export default function MiniBoardGame({ level, onComplete }: { level: BoardLevel
                         ),
                     }}
                 />
+                {Caught && <span aria-hidden className="fx-fall-off pointer-events-none" style={squareBox(state.at, "white")}><Caught /></span>}
                 {caught && (
-                    <div className="absolute inset-0 flex items-center justify-center bg-black/30">
+                    // Waits until the captured piece has fallen off the board.
+                    <div className="fx-fade absolute inset-0 flex items-center justify-center bg-black/30" style={{ animationDelay: "1.2s" }}>
                         <div className="bg-white dark:bg-gray-900 rounded-2xl p-5 text-center space-y-3 shadow-xl">
-                            <p className="text-xl font-bold">😮 {t("caught")}</p>
+                            <CharacterSays who="rook" mood="comfort" tone="careful"><p className="text-lg font-bold">{t("caught")}</p><p className="text-sm">{tCheer("caught")}</p></CharacterSays>
                             <button type="button" onClick={reset} className="px-5 py-2 rounded-lg bg-green-600 text-white font-bold">{t("tryAgain")}</button>
                         </div>
                     </div>

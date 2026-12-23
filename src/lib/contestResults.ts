@@ -5,6 +5,7 @@ import { getViewer } from "@/lib/clubAccess";
 import { describeMove } from "@/lib/attemptMoves";
 import { contestPlaces, puzzleTries, rankContestants, type ContestTiebreak } from "@/lib/puzzleContest";
 import { racePhase } from "@/lib/puzzleRace";
+import { PARENTS_CLUB_ID } from "@/lib/accountRoles";
 
 export interface ContestResultCell {
     mistakes: number;
@@ -58,7 +59,7 @@ export interface ContestResults {
 // Everything a coach of the contest's club needs to review it. Null when the viewer may not see it.
 export async function loadContestResults(id: string): Promise<ContestResults | null> {
     const viewer = await getViewer();
-    if (!viewer || viewer.role !== "COACH") return null;
+    if (!viewer || viewer.role === "STUDENT") return null;
     const race = await prisma.puzzleRace.findUnique({
         where: { id },
         include: {
@@ -68,6 +69,7 @@ export async function loadContestResults(id: string): Promise<ContestResults | n
         },
     });
     if (!race || race.mode !== "CONTEST" || !race.clubId || !viewer.clubIds.includes(race.clubId)) return null;
+    if (viewer.role === "PARENT" && (race.clubId !== PARENTS_CLUB_ID || race.hostId !== viewer.id || racePhase(race, new Date()) !== "finished")) return null;
 
     const activities = activityTasks(race.settings);
     const puzzleRows = activities ? [] : await prisma.puzzle.findMany({

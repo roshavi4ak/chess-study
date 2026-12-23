@@ -5,13 +5,19 @@ import { prisma } from "@/lib/db";
 import { Prisma } from "@prisma/client";
 import { revalidatePath } from "next/cache";
 import { fetchTournamentInfo, fetchTournamentResults, parseTournamentUrl, tournamentUrl, type TournamentResult } from "@/lib/lichessTournaments";
-import { requireCoach } from "@/lib/clubAccess";
+import { canHostCompetition, PARENTS_CLUB_ID } from "@/lib/accountRoles";
 
 // Finished tournaments stay on the page for this long.
 const HISTORY_DAYS = 60;
 
+async function tournamentHost() {
+    const user = (await auth())?.user;
+    if (!user?.id || !user.clubId || !canHostCompetition(user.role, user.clubId)) throw new Error("Unauthorized");
+    return { id: user.id, clubId: user.clubId, parent: user.role === "PARENT" };
+}
+
 export async function addTournament(url: string): Promise<{ ok: true } | { ok: false; reason: "badLink" | "notFound" | "duplicate" }> {
-    const { coachId, clubId } = await requireCoach();
+    const { id, clubId } = await tournamentHost();
     const parsed = parseTournamentUrl(url);
     if (!parsed) return { ok: false, reason: "badLink" };
     let info;
@@ -21,7 +27,7 @@ export async function addTournament(url: string): Promise<{ ok: true } | { ok: f
         return { ok: false, reason: "notFound" };
     }
     try {
-        await prisma.clubTournament.create({ data: { ...parsed, ...info, clubId, createdBy: coachId } });
+        await prisma.clubTournament.create({ data: { ...parsed, ...info, clubId, createdBy: id } });
     } catch (error) {
         if (error instanceof Prisma.PrismaClientKnownRequestError && error.code === "P2002") return { ok: false, reason: "duplicate" };
         throw error;
@@ -31,8 +37,8 @@ export async function addTournament(url: string): Promise<{ ok: true } | { ok: f
 }
 
 export async function removeTournament(id: string) {
-    const { clubId } = await requireCoach();
-    await prisma.clubTournament.deleteMany({ where: { id, clubId } });
+    const host = await tournamentHost();
+    await prisma.clubTournament.deleteMany({ where: { id, clubId: host.clubId, ...(host.parent && { createdBy: host.id }) } });
     revalidatePath("/[locale]/tournaments", "page");
 }
 
@@ -43,9 +49,19 @@ async function settle(tournament: { id: string; clubId: string | null; kind: "AR
     if (info && !info.finished) return;
     const all = await fetchTournamentResults(tournament.kind, tournament.lichessId);
     // Only members of the club that follows the tournament (another club may follow the same one).
-    const members = !tournament.clubId ? [] : await prisma.user.findMany({ where: { memberships: { some: { clubId: tournament.clubId } }, lichessId: { in: all.map(row => row.lichessId) } }, select: { id: true, lichessId: true } });
+    const members = !tournament.clubId ? [] : await prisma.user.findMany({
+        where: {
+            memberships: { some: { clubId: tournament.clubId } },
+            role: tournament.clubId === PARENTS_CLUB_ID ? "PARENT" : { not: "PARENT" },
+            lichessId: { in: all.map(row => row.lichessId) },
+        },
+        select: { id: true, lichessId: true },
+    });
     const byLichess = new Map(members.map(member => [member.lichessId!.toLowerCase(), member.id]));
-    const club = all.filter(row => byLichess.has(row.lichessId));
+    const membersOnly = all.filter(row => byLichess.has(row.lichessId));
+    const club = tournament.clubId === PARENTS_CLUB_ID
+        ? membersOnly.sort((a, b) => a.rank - b.rank).map((row, index) => ({ ...row, rank: index + 1 }))
+        : membersOnly;
     const claimed = await prisma.clubTournament.updateMany({
         where: { id: tournament.id, results: { equals: Prisma.DbNull } },
         data: { finished: true, results: club as unknown as Prisma.InputJsonValue, finishesAt: info?.finishesAt ?? tournament.finishesAt ?? new Date() },
@@ -72,6 +88,7 @@ export interface TournamentView {
     url: string;
     startsAt: string;
     status: "upcoming" | "playing" | "finished";
+    canRemove: boolean;
     results: (TournamentResult & { name: string | null })[] | null;
 }
 
@@ -93,12 +110,13 @@ export async function getTournaments(): Promise<{ list: TournamentView[]; canEdi
         const names = new Map((await prisma.user.findMany({ where: { memberships: { some: { clubId } }, lichessId: { in: ids } }, select: { lichessId: true, name: true } }))
             .map(user => [user.lichessId!.toLowerCase(), user.name]));
         return {
-            canEdit: session.user.role === "COACH",
+            canEdit: canHostCompetition(session.user.role, clubId),
             list: fresh.map(row => ({
                 id: row.id,
                 name: row.name,
                 url: tournamentUrl(row.kind, row.lichessId),
                 startsAt: row.startsAt.toISOString(),
+                canRemove: session.user.role === "COACH" || (session.user.role === "PARENT" && row.createdBy === session.user.id),
                 status: row.results || row.finished ? "finished" : row.startsAt.getTime() > now ? "upcoming" : "playing",
                 results: row.results ? (row.results as unknown as TournamentResult[]).map(result => ({ ...result, name: names.get(result.lichessId) ?? null })) : null,
             })),

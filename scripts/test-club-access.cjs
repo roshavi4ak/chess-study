@@ -73,6 +73,8 @@ function actions(viewer) {
             findUnique: async ({ where }) => (users[where.userId_clubId.userId]?.clubIds ?? [users[where.userId_clubId.userId]?.clubId]).includes(where.userId_clubId.clubId) ? {} : null,
         },
         $queryRaw: async () => [],
+        familyInvite: { deleteMany: async input => { writes.push(['familyInvite.deleteMany', input]); return { count: 0 }; } },
+        familyLink: { deleteMany: async input => { writes.push(['familyLink.deleteMany', input]); return { count: 0 }; } },
         clubTeamMember: { deleteMany: async input => { writes.push(['clubTeamMember.deleteMany', input]); return { count: 0 }; } },
         assignment: { create: async input => { writes.push(['assignment.create', input]); return {}; } },
         teamChallenge: { deleteMany: async input => { writes.push(['teamChallenge.deleteMany', input]); return { count: 0 }; } },

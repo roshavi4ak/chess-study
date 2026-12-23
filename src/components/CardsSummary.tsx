@@ -1,12 +1,15 @@
 "use client";
 
 import { useEffect, useState } from "react";
+import Image from "next/image";
 import { useTranslations } from "next-intl";
 import { Link } from "@/i18n/navigation";
 import { getMyCards } from "@/app/actions/cards";
 import { earnedKeys, type CardTier, type MasteryCard } from "@/lib/masteryCards";
 import { markCardsSeen, readSeenCards } from "@/lib/seenCards";
 import { useCardName } from "@/components/MasteryCardView";
+import { FlipCard } from "@/components/Celebration";
+import { getCardArtwork } from "@/lib/cardArtwork";
 
 const MEDALS: Record<CardTier, string> = { gold: "🥇", silver: "🥈", bronze: "🥉" };
 const MAX_NAMED = 3;
@@ -41,9 +44,12 @@ export default function CardsSummary({ userId }: { userId: string }) {
             {fresh.length > 0 && (
                 <div className="rounded-lg p-4 bg-gradient-to-r from-yellow-100 to-amber-200 dark:from-yellow-900/60 dark:to-amber-800/60 text-amber-950 dark:text-amber-50 shadow" role="status">
                     <p className="text-lg font-bold">🎉 {t("newCards", { count: fresh.length })}</p>
-                    <ul className="mt-1 text-sm">
-                        {fresh.slice(0, MAX_NAMED).map(card => (
-                            <li key={card.id}>{MEDALS[card.tier!]} {cardName(card)} — {t(card.tier!)}</li>
+                    <ul className="mt-3 flex flex-wrap items-end gap-3 text-sm">
+                        {fresh.slice(0, MAX_NAMED).map((card, index) => (
+                            <li key={card.id} className="w-24 text-center sm:w-28">
+                                <FlipCard delay={400 + index * 600} className="mb-1 aspect-square w-full"><Image src={getCardArtwork(card)} alt="" width={224} height={224} className="h-full w-full object-cover" /></FlipCard>
+                                {MEDALS[card.tier!]} {cardName(card)} — {t(card.tier!)}
+                            </li>
                         ))}
                         {fresh.length > MAX_NAMED && <li>{t("andMore", { count: fresh.length - MAX_NAMED })}</li>}
                     </ul>

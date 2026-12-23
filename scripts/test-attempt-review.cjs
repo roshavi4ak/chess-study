@@ -243,7 +243,7 @@ test('multiple puzzle mistakes during a slow initial save all reach the same att
     render(wrap(React.createElement(Solver, { ...puzzle, solution: 'e2e4 e7e5' })));
     await waitFor(() => assert.equal(new Chess(screen.getByTestId('puzzle-solver').getAttribute('data-position')).turn(), 'b'));
     await drop('d7d5');
-    await waitFor(() => assert(!screen.queryByText(messages.en.PuzzleSolver.incorrectMove)), { timeout: 2000 });
+    await act(async () => fireEvent.click(screen.getAllByRole('button', { name: messages.en.Mistake.skip })[0]));
     await drop('c7c5');
     await act(async () => resolveFirst());
     await waitFor(() => assert.equal(records[0]?.moveErrors.length, 2));

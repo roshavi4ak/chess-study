@@ -10,6 +10,7 @@ import {
     applyRaceEvent, racePhase, randomRaceCode, type RaceEvent,
 } from "@/lib/puzzleRace";
 import { MAX_CONTESTANTS } from "@/lib/puzzleContest";
+import { canHostCompetition } from "@/lib/accountRoles";
 
 // Difficulty presets a coach can pick for a club race (start rating; the ladder climbs from there).
 const RACE_LEVELS = { easy: 600, medium: 1000, hard: 1400 } as const;
@@ -33,7 +34,8 @@ async function unusedCode() {
 export async function createRace(input: { mode: "RACE" | "DUEL"; level?: keyof typeof RACE_LEVELS; tag?: string }): Promise<{ code: string }> {
     const user = await requireUser();
     if (!user.clubId) throw new Error("Join a club first");
-    if (input.mode === "RACE" && (user.role !== "COACH" || !user.clubId)) throw new Error("Only coaches can host a club race");
+    if (input.mode !== "RACE" && input.mode !== "DUEL") throw new Error("Invalid race mode");
+    if (input.mode === "RACE" && !canHostCompetition(user.role, user.clubId)) throw new Error("You cannot host a race in this club");
     const start = input.mode === "RACE"
         ? RACE_LEVELS[input.level ?? "easy"] ?? RACE_LEVELS.easy
         : streakStart((await prisma.user.findUnique({ where: { id: user.id! }, select: { ratingPuzzle: true } }))?.ratingPuzzle);

@@ -3,13 +3,21 @@ import type { PlaySessionRecord, PracticeAttemptRecord, PracticeInfo } from "@/l
 import { getExcludedLichessIds } from "@/lib/leaderboardExclusions";
 import { addDays } from "@/lib/reviewSchedule";
 import { goalValue, type GoalActivity, type GoalDefinition, type GoalPuzzleAttempt } from "@/lib/clubGoals";
-import { clubStudentsWhere } from "@/lib/clubScope";
+import { clubPlayersWhere } from "@/lib/clubScope";
+import { PARENTS_CLUB_ID } from "@/lib/accountRoles";
 
 // Children who take part in a club's teams and goals: its students not hidden from the leaderboards.
 export async function loadClubStudents(clubId: string | string[] | null) {
     const clubIds = typeof clubId === "string" ? [clubId] : clubId ?? [];
+    const studentClubs = clubIds.filter(id => id !== PARENTS_CLUB_ID);
+    const students = studentClubs.length
+        ? { role: "STUDENT" as const, memberships: { some: { clubId: { in: studentClubs } } } }
+        : clubPlayersWhere(null);
     return prisma.user.findMany({
-        where: { ...(clubIds.length ? { role: "STUDENT" as const, memberships: { some: { clubId: { in: clubIds } } } } : clubStudentsWhere(null)), lichessId: { notIn: await getExcludedLichessIds() } },
+        where: {
+            ...(clubIds.includes(PARENTS_CLUB_ID) ? { OR: [students, clubPlayersWhere(PARENTS_CLUB_ID)] } : students),
+            lichessId: { notIn: await getExcludedLichessIds() },
+        },
         select: { id: true, name: true, ratingPuzzle: true, memberships: { where: { clubId: { in: clubIds } }, select: { clubId: true } } },
         orderBy: { name: "asc" },
     });

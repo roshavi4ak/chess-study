@@ -290,7 +290,7 @@ export async function createLichessUserChallenge(
 
 type LichessUserEvent =
     | { type: 'challenge'; challenge: NonNullable<LichessGameEvent['challenge']> }
-    | { type: 'gameStart'; game: { id: string } }
+    | { type: 'gameStart'; game: { id: string; opponent?: { id: string | null; ai?: number } } }
     | { type: 'challengeCanceled' | 'challengeDeclined' | 'gameFinish' };
 
 export function streamLichessEvents(

@@ -14,14 +14,21 @@ import ActivityBoardPanel from "./ActivityBoardPanel";
 import PromotionPicker from "./PromotionPicker";
 import { usePromotionChoice } from "@/hooks/useLegalMoves";
 import type { ExerciseReview, MoveError } from "@/lib/attemptMoves";
+import { CharacterSays } from "./Character";
+import { MistakeOverlay, playbackPosition, playbackSquares, useMistakeText } from "./MistakePlayback";
+import { useMistakePlayback } from "@/hooks/useMistakePlayback";
+import { playSound } from "@/lib/sounds";
 
 // After a correct move the opponent replies on its own, as in the puzzle boards.
-const REPLY_DELAY_MS = 350;
+const REPLY_DELAY_MS = 450;
 
 // Learning feedback is deliberately separate from the timed, one-try boards.
 export default function LevelExerciseBoard({ exercise, onContinue, last }: { exercise: LevelExercise; onContinue: (unassisted: boolean, review?: ExerciseReview) => void; last: boolean }) {
     const t = useTranslations("LevelExercises");
     const tHelp = useTranslations("LearningHelp");
+    const tMistake = useTranslations("Mistake");
+    const mistakeText = useMistakeText();
+    const { playback, story, start: playMistake, skip: skipPlayback, clear: clearPlayback } = useMistakePlayback();
     const submission = useLearningAttempt(exercise.puzzleId);
     const [attempt, setAttempt] = useState(() => startExercise(exercise));
     const [selected, setSelected] = useState<Square | null>(null);
@@ -39,7 +46,10 @@ export default function LevelExerciseBoard({ exercise, onContinue, last }: { exe
 
     useEffect(() => {
         if (attempt.status !== "step") return;
-        const timer = setTimeout(() => setAttempt(previous => nextExerciseMove(exercise, previous)), REPLY_DELAY_MS);
+        const timer = setTimeout(() => {
+            playSound("move");
+            setAttempt(previous => nextExerciseMove(exercise, previous));
+        }, REPLY_DELAY_MS);
         return () => clearTimeout(timer);
     }, [attempt.status, attempt.index, exercise]);
 
@@ -48,12 +58,18 @@ export default function LevelExerciseBoard({ exercise, onContinue, last }: { exe
         const next = attemptExerciseMove(exercise, attempt, { from, to, promotion });
         if (next.status === "wrong") {
             const uci = attemptedUci(attempt.fen, from, to, promotion);
+            // A tap or drop that is not a chess move is a slip of the hand, not a mistake.
+            if (!uci && !physical) { setSelected(null); return false; }
             if (uci) {
                 moveErrors.current.push({ ply: attempt.index, fen: attempt.fen, played: uci, expected: [exercise.moves[attempt.index]] });
                 setWrongPosition({ fen: attempt.fen, move: uci });
             }
             submission.record(false, false, moveErrors.current.map(error => ({ ...error, ply: error.ply + 1 })));
+            // With a real board the pieces have to be put back by hand, so nothing is played out on the screen.
+            if (uci && !physical) playMistake(attempt.fen, uci, () => setAttempt(previous => previous.status === "wrong" ? { ...previous, status: "playing", lastMove: attempt.lastMove } : previous));
         } else {
+            clearPlayback();
+            playSound(next.status === "complete" ? "success" : game.get(to as Square) ? "capture" : "move");
             setHintStage(0); setWrongPosition(null);
         }
         setAttempt(next);
@@ -91,7 +107,7 @@ export default function LevelExerciseBoard({ exercise, onContinue, last }: { exe
         }
     }
     if (hintStage >= 2 && nextUci && !complete) squareStyles[nextUci.slice(0, 2)] = { backgroundColor: "rgba(250,204,21,.65)" };
-    const feedback = attempt.status === "wrong" ? "wrong" : attempt.status === "complete" ? (exerciseCredit(attempt) ? "correct" : "learned") : reviewing ? "walkthrough" : null;
+    const feedback = attempt.status === "wrong" ? (playback ? null : "wrong") : attempt.status === "complete" ? (exerciseCredit(attempt) ? "correct" : "learned") : reviewing ? "walkthrough" : null;
     const buttonClass = "rounded-lg px-4 py-2 font-semibold bg-gray-100 dark:bg-gray-700 hover:bg-gray-200 dark:hover:bg-gray-600";
     const original = new Chess(exercise.fen);
     const first = exercise.moves[0];
@@ -125,22 +141,32 @@ export default function LevelExerciseBoard({ exercise, onContinue, last }: { exe
                 <p>{t(`goal_${exercise.theme}`)}</p>
                 <p className="text-sm text-gray-600 dark:text-gray-300">{t(attempt.status === "step" ? "waitingReply" : attempt.status === "solution" ? "solutionInstructions" : complete ? "reviewInstructions" : attempt.status === "wrong" ? "retryInstructions" : side === "w" ? "whiteToMove" : "blackToMove")}</p>
             </div>
-            <div className={`relative w-full max-w-[560px] aspect-square rounded-lg overflow-hidden border-4 ${attempt.status === "wrong" ? "border-red-500" : complete ? "border-green-500" : "border-gray-700"}`}>
+            <div className={`relative w-full max-w-[560px] aspect-square rounded-lg overflow-hidden border-4 ${attempt.status === "wrong" ? "border-amber-500" : complete ? "border-green-500" : "border-gray-700"}`}>
                 <Chessboard options={{
                     id: "level-exercise",
-                    position: attempt.fen,
+                    position: playback ? playbackPosition(playback) : attempt.fen,
                     boardOrientation: side === "w" ? "white" : "black",
                     onSquareClick: ({ square }) => squareClick(square),
-                    onPieceDrop: ({ sourceSquare, targetSquare }) => { if (targetSquare) moveOnScreen(sourceSquare, targetSquare); return false; },
+                    onPieceDrop: ({ sourceSquare, targetSquare }) => { const stays = canMoveOnScreen && !promotionChoice && game.moves({ verbose: true }).some(option => option.from === sourceSquare && option.to === targetSquare && !option.promotion); if (targetSquare) moveOnScreen(sourceSquare, targetSquare); return stays; },
                     canDragPiece: ({ piece }) => canMoveOnScreen && piece.pieceType[0] === side,
                     allowDragging: canMoveOnScreen && !promotionChoice,
-                    squareStyles,
-                    arrows: (attempt.status === "solution" || hintStage >= 3) && nextUci ? [{ startSquare: nextUci.slice(0, 2), endSquare: nextUci.slice(2, 4), color: "#2563eb" }] : [],
+                    squareStyles: playback ? playbackSquares(playback) : squareStyles,
+                    arrows: playback ? [] : (attempt.status === "solution" || hintStage >= 3) && nextUci ? [{ startSquare: nextUci.slice(0, 2), endSquare: nextUci.slice(2, 4), color: "#2563eb" }] : [],
                     allowDrawingArrows: false,
-                    animationDurationInMs: 150,
+                    animationDurationInMs: 250,
                 }} />
+                {playback && <MistakeOverlay playback={playback} text={story && mistakeText(story)} orientation={side === "w" ? "white" : "black"} onSkip={skipPlayback} />}
                 {promotionChoice && <PromotionPicker {...promotionChoice} />}
             </div>
+            {(playback || (story && ready)) && (
+                <CharacterSays who="sloth" mood={story ? "comfort" : "think"} tone={story ? "careful" : "plain"}>
+                    <div role="status">
+                        <p className={story ? "text-lg font-bold" : "text-lg"}>{story ? mistakeText(story) : tMistake("watch")}</p>
+                        {story && !playback && <p className="text-sm">{t(`explain_${exercise.theme}`)} {tMistake("tryAgain")}</p>}
+                    </div>
+                    {playback && <button type="button" onClick={skipPlayback} className="text-sm underline">{tMistake("skip")}</button>}
+                </CharacterSays>
+            )}
             {feedback && (
                 <div role="status" aria-live="polite" className={`rounded-xl p-4 space-y-2 ${attempt.status === "wrong" ? "bg-red-50 dark:bg-red-950/50" : "bg-green-50 dark:bg-green-950/50"}`}>
                     <p className="font-bold">{t(feedback)}</p>
@@ -154,14 +180,14 @@ export default function LevelExerciseBoard({ exercise, onContinue, last }: { exe
             )}
             {attempt.played.length > 0 && <p className="text-sm text-gray-600 dark:text-gray-300">{t("playedMoves", { moves: attempt.played.join(" · ") })}</p>}
             {!complete && !reviewing && nextUci && <ProgressiveHint fen={attempt.fen} move={nextUci} stage={hintStage} />}
-            {wrongPosition && <MoveConsequence key={`${wrongPosition.fen}-${wrongPosition.move}`} {...wrongPosition} />}
-            <div className="flex flex-wrap gap-2">
-                {(attempt.status === "wrong" || complete || reviewing) && <button type="button" className={buttonClass} onClick={() => { setAttempt(previous => retryExercise(exercise, previous)); setSelected(null); setHintStage(0); setWrongPosition(null); }}>{t("retry")}</button>}
+            {wrongPosition && !playback && <MoveConsequence key={`${wrongPosition.fen}-${wrongPosition.move}`} {...wrongPosition} />}
+            {!playback && <div className="flex flex-wrap gap-2">
+                {(attempt.status === "wrong" || complete || reviewing) && <button type="button" className={buttonClass} onClick={() => { setAttempt(previous => retryExercise(exercise, previous)); setSelected(null); setHintStage(0); setWrongPosition(null); clearPlayback(); }}>{t("retry")}</button>}
                 {!reviewing && !complete && hintStage < 3 && attempt.status !== "step" && <button type="button" className={buttonClass} onClick={() => { submission.record(false, true); setHintStage(value => value + 1); setAttempt(previous => ({ ...previous, assisted: true, status: "playing" })); }}>{tHelp(hintStage ? "moreHelp" : "hint")}</button>}
                 {!reviewing && !complete && hintStage >= 3 && <button type="button" className={buttonClass} onClick={() => { submission.record(false, true); setAttempt(previous => showExerciseSolution(exercise, previous)); setSelected(null); setHintStage(0); }}>{t("showSolution")}</button>}
                 {attempt.status === "solution" && <button type="button" disabled={!board.ready} className={buttonClass} onClick={() => setAttempt(previous => nextExerciseMove(exercise, previous))}>{t("nextSolutionMove")}</button>}
                 {complete && <button type="button" disabled={submission.saving || submission.error || !board.ready} className="rounded-lg px-4 py-2 font-bold bg-green-600 text-white hover:bg-green-700 disabled:opacity-50" onClick={() => { if (!advanced.current) { advanced.current = true; onContinue(exerciseCredit(attempt), { fen: exercise.fen, moves: exercise.moves, errors: [...moveErrors.current], success: exerciseCredit(attempt) }); } }}>{t(last ? "finishTest" : "nextExercise")}</button>}
-            </div>
+            </div>}
             {submission.saving && <p role="status">{tHelp("saving")}</p>}
             {submission.error && <div role="alert" className="space-y-2"><p>{tHelp("saveError")}</p><button type="button" disabled={submission.saving} onClick={() => void submission.retry()} className="underline">{tHelp("retrySave")}</button></div>}
         </div>

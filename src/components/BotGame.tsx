@@ -2,7 +2,7 @@
 
 import { useEffect, useMemo, useRef, useState } from "react";
 import Image from "next/image";
-import { Chess } from "chess.js";
+import { Chess, type Square } from "chess.js";
 import { Chessboard } from "react-chessboard";
 import { useTranslations } from "next-intl";
 import { Flag, RotateCcw, Undo2 } from "lucide-react";
@@ -18,6 +18,8 @@ import { useActivityChessnut } from "@/hooks/useActivityChessnut";
 import ActivityBoardPanel from "./ActivityBoardPanel";
 import { ChessnutSession } from "./ChessnutSession";
 import type { GameResult } from "@/lib/gameRecording";
+import { playSound } from "@/lib/sounds";
+import { ResultCheer } from "./Celebration";
 
 export type BotGameResult = GameResult;
 type BotGameProps = {
@@ -47,6 +49,7 @@ function BotGameContent({ bot, childColor, onFinish, onSnapshot, initialTeaching
     const t = useTranslations("Bots");
     const tCoach = useTranslations("BotTeaching");
     const tPieces = useTranslations("LearningHelp");
+    const tCheer = useTranslations("Cheer");
     const [game, setGame] = useState(() => new Chess());
     const [lastMove, setLastMove] = useState<{ from: string; to: string } | null>(null);
     const [line, setLine] = useState<Line>("Greeting");
@@ -119,6 +122,7 @@ function BotGameContent({ bot, childColor, onFinish, onSnapshot, initialTeaching
                 if (cancelled || finished.current) return;
                 const next = copyGame(game);
                 const played = next.move({ from: move.slice(0, 2), to: move.slice(2, 4), promotion: move[4] });
+                playSound(played.captured ? "capture" : "move");
                 setGame(next);
                 setLastMove({ from: played.from, to: played.to });
                 setThinking(false);
@@ -153,6 +157,7 @@ function BotGameContent({ bot, childColor, onFinish, onSnapshot, initialTeaching
     function commit(next: Chess, from: string, to: string, uci: string) {
         locked.current = true;
         if (teaching) setFeedback(coachingPraise(game.fen(), uci));
+        playSound(game.get(to as Square) ? "capture" : "move");
         setGame(next); setLastMove({ from, to }); setPending(null); setHintStage(0); setWrongPiece(false);
         if (!checkEnd(next)) setThinking(true);
     }
@@ -184,7 +189,7 @@ function BotGameContent({ bot, childColor, onFinish, onSnapshot, initialTeaching
             <div className="lg:col-span-2 space-y-3">
                 <ActivityBoardPanel board={board} reply={boardReply} />
                 <div className="flex items-start gap-3">
-                    <Image src={getAvatarPath(bot.avatar)} alt="" width={64} height={64} className="h-16 w-16 rounded-full bg-white ring-2 ring-orange-300 object-contain p-1 shrink-0" />
+                    <Image key={`${line}-${result}`} src={getAvatarPath(bot.avatar)} alt="" width={64} height={64} className={`${line === "Greeting" ? "" : line === "BotWins" ? "fx-cheer" : "fx-nod"} h-16 w-16 rounded-full bg-white ring-2 ring-orange-300 object-contain p-1 shrink-0`} />
                     <div className="relative bg-white dark:bg-gray-800 rounded-2xl rounded-tl-none shadow px-4 py-3 text-gray-900 dark:text-white">
                         <p className="font-bold text-sm text-orange-600 dark:text-orange-400">{t(`${bot.id}Name`)}</p>
                         <p>{thinking ? t("thinking") : t(`${bot.id}${line}`)}</p>
@@ -198,7 +203,13 @@ function BotGameContent({ bot, childColor, onFinish, onSnapshot, initialTeaching
                             id: "bot-game",
                             position: game.fen(),
                             boardOrientation: childColor === "w" ? "white" : "black",
-                            onPieceDrop: (args) => { if (!board.enabled) void onPieceDrop(args); return false; },
+                            onPieceDrop: (args) => {
+                                if (board.enabled) return false;
+                                // A legal move stays where it was dropped; a teaching warning puts it back.
+                                const legal = yourTurn && !pending && !needsIdentify ? game.moves({ verbose: true }).find(move => move.from === args.sourceSquare && move.to === args.targetSquare) : undefined;
+                                void onPieceDrop(args);
+                                return !!legal && !(teaching && moveWarning(game.fen(), legal.from + legal.to + (legal.promotion ? "q" : "")));
+                            },
                             onSquareClick: args => {
                                 if (!yourTurn || pending) return;
                                 if (needsIdentify) { if (args.square === threat?.square) { setIdentifiedFen(game.fen()); setWrongPiece(false); } else setWrongPiece(true); }
@@ -236,6 +247,8 @@ function BotGameContent({ bot, childColor, onFinish, onSnapshot, initialTeaching
                     <p className="text-lg font-bold text-gray-900 dark:text-white">
                         {result === "win" ? `🏆 ${t("youWon")}` : result === "loss" ? t("youLost") : result === "draw" ? t("draw") : yourTurn ? t("yourTurn") : t("botTurn")}
                     </p>
+                    {result === "win" && <ResultCheer who="lion" confetti><p className="font-bold">{tCheer("botBeaten")}</p></ResultCheer>}
+                    {result === "loss" && <ResultCheer who="sloth" mood="comfort"><p className="font-bold">{tCheer("wellPlayed")}</p></ResultCheer>}
                     {!result && (
                         <div className="flex flex-wrap gap-2 justify-center">
                             {(bot.takebacks || teaching) && (

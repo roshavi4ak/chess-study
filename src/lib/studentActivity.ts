@@ -37,7 +37,7 @@ export function isActivityKind(value: string): value is ActivityKind {
 // Only known student-facing paths are accepted. Query strings and fragments can
 // contain search text, invitation codes or private game tokens.
 const pageKinds = {
-    "/": "site", "/dashboard": "site", "/leaderboard": "site", "/fun": "site",
+    "/": "site", "/dashboard": "site", "/homework": "site", "/leaderboard": "site", "/fun": "site",
     "/cards": "site", "/certificates": "site", "/puzzles": "puzzle", "/puzzles/play": "puzzle",
     "/puzzles/review": "puzzleReview", "/practices": "practice", "/openings": "opening",
     "/games": "minigame", "/fun/endgames": "endgame", "/fun/defense": "defense",

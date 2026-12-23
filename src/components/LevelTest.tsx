@@ -7,6 +7,7 @@ import { TEST_PASS, TEST_PUZZLES } from "@/lib/curriculum";
 import type { LevelExercise } from "@/lib/levelExercises";
 import LevelExerciseBoard from "@/components/LevelExerciseBoard";
 import type { ExerciseReview } from "@/lib/attemptMoves";
+import { ResultCheer } from "./Celebration";
 
 export default function LevelTest({ levelId, onDone }: { levelId: string; onDone: (passed: boolean) => void }) {
     const [round, setRound] = useState(0);
@@ -15,6 +16,7 @@ export default function LevelTest({ levelId, onDone }: { levelId: string; onDone
 
 function LevelTestRound({ levelId, onDone, onRetry }: { levelId: string; onDone: (passed: boolean) => void; onRetry: () => void }) {
     const t = useTranslations("Levels");
+    const tCheer = useTranslations("Cheer");
     const [exercises, setExercises] = useState<LevelExercise[] | null>(null);
     const [results, setResults] = useState<boolean[]>([]);
     const [error, setError] = useState<string | null>(null);
@@ -61,7 +63,7 @@ function LevelTestRound({ levelId, onDone, onRetry }: { levelId: string; onDone:
 
     if (outcome) return (
         <div className="bg-white dark:bg-gray-800 rounded-2xl shadow p-6 text-center space-y-3">
-            <p className="text-5xl">{outcome.passed ? "🎉" : "💪"}</p>
+            <ResultCheer who={outcome.passed ? "lion" : "sloth"} mood={outcome.passed ? "cheer" : "comfort"} confetti={outcome.passed}><p className="text-lg font-bold">{tCheer(outcome.passed ? "levelPassed" : "levelNotYet")}</p></ResultCheer>
             <p className="text-2xl font-bold">{outcome.passed ? t("passed", { correct: outcome.correct, count: exercises.length }) : t("notYet", { correct: outcome.correct, need: TEST_PASS })}</p>
             {outcome.correct < TEST_PUZZLES && <p>{t("learnedCount", { count: TEST_PUZZLES - outcome.correct })}</p>}
             <button type="button" onClick={onRetry} className="px-4 py-2 rounded-lg bg-blue-600 text-white font-bold">{t("retryTest")}</button>

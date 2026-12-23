@@ -7,6 +7,7 @@ import { TEST_PUZZLES } from "@/lib/curriculum";
 import type { LevelExercise } from "@/lib/levelExercises";
 import LevelExerciseBoard from "@/components/LevelExerciseBoard";
 import type { ExerciseReview } from "@/lib/attemptMoves";
+import { ResultCheer } from "./Celebration";
 
 // Fetch the next batch while this many exercises are still waiting.
 const PREFETCH_AT = 3;
@@ -17,6 +18,7 @@ const RECENT_DOTS = 10;
 // Finished blocks of TEST_PUZZLES exercises are saved as practice rounds, so the coach sees the work even if the page is just closed.
 export default function LevelPractice({ levelId, canTest, onTakeTest }: { levelId: string; canTest: boolean; onTakeTest: () => void }) {
     const t = useTranslations("Levels");
+    const tCheer = useTranslations("Cheer");
     const [queue, setQueue] = useState<LevelExercise[]>([]);
     const [results, setResults] = useState<boolean[]>([]);
     const reviews = useRef<ExerciseReview[]>([]);
@@ -85,7 +87,7 @@ export default function LevelPractice({ levelId, canTest, onTakeTest }: { levelI
 
     if (stopped) return (
         <div className="bg-white dark:bg-gray-800 rounded-2xl shadow p-6 text-center space-y-3">
-            <p className="text-5xl">{results.length && correct === results.length ? "🌟" : "👍"}</p>
+            <ResultCheer who="rook" mood={results.length ? "cheer" : "wave"} sound={results.length ? "success" : null}><p className="text-lg font-bold">{tCheer("practice")}</p></ResultCheer>
             <p className="text-2xl font-bold">{t("practiceDone", { correct, count: results.length })}</p>
             <p className="text-gray-600 dark:text-gray-300">{t("practiceDoneHint")}</p>
             <div className="flex flex-wrap justify-center gap-2">
