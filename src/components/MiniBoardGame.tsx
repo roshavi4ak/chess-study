@@ -9,7 +9,7 @@ import { useActivityChessnut } from "@/hooks/useActivityChessnut";
 import { movedPieces, piecesPlacement } from "@/lib/chessnut";
 import ActivityBoardPanel from "./ActivityBoardPanel";
 import { squareBox } from "./MistakePlayback";
-import { CharacterSays } from "./Character";
+import { CharacterSays, PIECE_CHARACTER } from "./Character";
 import { playSound } from "@/lib/sounds";
 
 const OVERLAY: React.CSSProperties = { position: "absolute", inset: 0, display: "flex", alignItems: "center", justifyContent: "center", pointerEvents: "none", fontSize: "min(7vw, 2.6rem)" };
@@ -119,7 +119,7 @@ export default function MiniBoardGame({ level, onComplete }: { level: BoardLevel
                     // Waits until the captured piece has fallen off the board.
                     <div className="fx-fade absolute inset-0 flex items-center justify-center bg-black/30" style={{ animationDelay: "1.2s" }}>
                         <div className="bg-white dark:bg-gray-900 rounded-2xl p-5 text-center space-y-3 shadow-xl">
-                            <CharacterSays who="rook" mood="comfort" tone="careful"><p className="text-lg font-bold">{t("caught")}</p><p className="text-sm">{tCheer("caught")}</p></CharacterSays>
+                            <CharacterSays who={PIECE_CHARACTER[level.piece]} mood="comfort" tone="careful"><p className="text-lg font-bold">{t("caught")}</p><p className="text-sm">{tCheer("caught")}</p></CharacterSays>
                             <button type="button" onClick={reset} className="px-5 py-2 rounded-lg bg-green-600 text-white font-bold">{t("tryAgain")}</button>
                         </div>
                     </div>

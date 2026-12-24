@@ -16,6 +16,9 @@ const load = sourceLoader({
     'react-chessboard': { Chessboard: ({ options }) => React.createElement('div', null, ...['b8', 'g8', 'a5'].map(square => React.createElement('button', { key: square, onClick: () => options.onSquareClick({ square }) }, `square ${square}`))) },
     'next/image': ({ src }) => React.createElement('img', { src, alt: '' }),
     '@/i18n/navigation': { Link: ({ href, children, ...props }) => React.createElement('a', { href, ...props }, children) },
+    '@/app/actions/play': { getPersonalBests: async () => ({ byKey: {} }), recordPlaySession: async () => undefined },
+    '@/lib/recordStudentActivity': { recordStudentActivity() {} },
+    './MiniPuzzleGame': () => null, '@/components/MiniPuzzleGame': () => null,
     '@/app/actions/continue': { getNextAdventures: async () => adventures },
     '@/hooks/useActivityChessnut': { useActivityChessnut: () => ({ enabled: false, ready: true, reset() {} }) },
     './ActivityBoardPanel': () => null,
@@ -31,6 +34,9 @@ const ContinuePath = load('src/components/ContinuePath.tsx').default;
 const MicroLesson = load('src/components/MicroLesson.tsx').default;
 const { default: EffectsMenu, EffectsRoot } = load('src/components/EffectsMenu.tsx');
 const { Confetti, StarRow } = load('src/components/Celebration.tsx');
+const { worldCharacter } = load('src/components/Character.tsx');
+const MiniBoardGame = load('src/components/MiniBoardGame.tsx').default;
+const WorldPage = load('src/app/[locale]/games/[world]/page.tsx').default;
 const messages = Object.fromEntries(['en', 'bg'].map(locale => [locale, require(`../messages/${locale}.json`)]));
 const show = (component, locale = 'bg') => render(React.createElement(NextIntlClientProvider, { locale, messages: messages[locale], timeZone: 'Europe/Sofia' }, component));
 
@@ -174,6 +180,33 @@ test('the menu turns sounds and movement off, and the choice is remembered', () 
     fireEvent.keyDown(screen.getByRole('checkbox', { name: messages.bg.Effects.sound }), { key: 'Escape' });
     assert.equal(screen.getByRole('button', { name: messages.bg.Effects.title }).getAttribute('aria-expanded'), 'false');
     for (const name of ['move', 'capture', 'tryAgain', 'star', 'card', 'hop', 'success', 'celebrate']) scheduleSound(new window.AudioContext(), name);
+});
+
+for (const locale of ['bg', 'en']) test(`${locale}: every mini-game world is presented by its own character`, async () => {
+    const speakers = { rook: 'rook', bishop: 'bishop', queen: 'queen', king: 'king', knight: 'knight', pawn: 'pawn', capture: 'lion', mate: 'lion' };
+    assert.deepEqual(WORLDS.map(world => world.id).sort(), Object.keys(speakers).sort());
+    for (const [world, speaker] of Object.entries(speakers)) {
+        assert.equal(worldCharacter(world), speaker);
+        const params = Promise.resolve({ world });
+        let view;
+        await act(async () => { view = show(React.createElement(React.Suspense, { fallback: null }, React.createElement(WorldPage, { params })), locale); await params; });
+        const story = await screen.findByText(messages[locale].MiniGames[`${world}Story`]);
+        assert.equal(story.closest('main').querySelector('[data-character]').dataset.character, speaker, world);
+        view.unmount();
+    }
+});
+
+test('a caught piece speaks for itself, also on Capture Island', async () => {
+    const level = WORLDS.find(world => world.id === 'pawn').levels[3];
+    for (const [piece, speaker] of [['P', 'pawn'], ['N', 'knight']]) {
+        // One legal step for either piece, onto a square the black pawn guards.
+        const trap = { ...level, id: `trap-${piece}`, piece, start: piece === 'P' ? 'a4' : 'b3', goal: 'star', star: 'h8', friendlyPawns: [], targets: [{ square: 'b6', piece: 'P' }] };
+        const view = show(React.createElement(MiniBoardGame, { level: trap, onComplete() {} }));
+        fireEvent.click(screen.getByRole('button', { name: 'square a5' }));
+        await screen.findByText(messages.bg.MiniGames.caught, {}, { timeout: 3000 });
+        assert.equal(view.container.querySelector('[data-mood="comfort"]').dataset.character, speaker);
+        view.unmount();
+    }
 });
 
 test('stars show how many were earned', () => {

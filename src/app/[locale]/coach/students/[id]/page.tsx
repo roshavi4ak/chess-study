@@ -18,6 +18,7 @@ import DeleteAssignmentButton from "@/components/DeleteAssignmentButton";
 import PuzzleDifficultySettings from "@/components/PuzzleDifficultySettings";
 import { activityReviewHref } from "@/lib/attemptReview";
 import { quizQuestionCount } from "@/lib/visualQuizLevels";
+import { TOWER_LEVELS } from "@/lib/tower";
 
 const card = "bg-white dark:bg-gray-800 shadow rounded-2xl border border-gray-100 dark:border-gray-700";
 const th = "px-3 py-2 text-left text-xs font-semibold uppercase tracking-wider text-gray-500 dark:text-gray-400";
@@ -90,7 +91,7 @@ export default async function StudentProfilePage({ params, searchParams }: {
 
     const { gamePage: pageParam } = await searchParams;
     const gamePage = typeof pageParam === "string" && /^[1-9]\d{0,6}$/.test(pageParam) ? Number(pageParam) : 1;
-    const [profile, options, t, tLevels, tCategories, tHomework, tLeagues, tCoach, locale, tGames, gameLabels] = await Promise.all([
+    const [profile, options, t, tLevels, tCategories, tHomework, tLeagues, tCoach, locale, tGames, tTower, gameLabels] = await Promise.all([
         loadStudentProfile(id, coach.clubId, gamePage),
         getAssignmentOptions(),
         getTranslations("StudentProfile"),
@@ -101,6 +102,7 @@ export default async function StudentProfilePage({ params, searchParams }: {
         getTranslations("CoachDashboard"),
         getLocale(),
         getTranslations("GameHistory"),
+        getTranslations("Tower"),
         getGameHistoryLabels(),
     ]);
     if (!profile) notFound();
@@ -149,6 +151,10 @@ export default async function StudentProfilePage({ params, searchParams }: {
             case "play": {
                 const quizLabel = `activity_${event.key.split(":").slice(0, 2).join(":")}`;
                 if (event.kind === "VISUAL_QUIZ" && tHomework.has(quizLabel)) return t("eventQuiz", { quiz: tHomework(quizLabel), score: event.score });
+                if (event.kind === "TOWER") {
+                    const [, level, monster] = event.key.split(":"), group = TOWER_LEVELS[Number(level) - 1]?.who;
+                    if (group) return t(monster ? "eventTowerFight" : "eventTowerWon", { level: tLevels(`group_${group}`), monster: monster ? tTower(`monster_${monster}`) : "", score: event.score });
+                }
                 return t("eventPlay", { kind: kindName(event.kind), detail: event.key.startsWith("level:") ? levelName(event.key.slice(6)) : event.key, score: event.score });
             }
             case "opening": return t("eventOpening", { opening: event.opening });

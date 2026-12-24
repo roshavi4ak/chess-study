@@ -47,6 +47,7 @@ body {
 @keyframes fx-link { from { transform: scale(0); opacity: 0; } to { transform: scale(1); opacity: 1; } }
 @keyframes fx-door { from { transform: scaleX(1); } to { transform: scaleX(0.12); } }
 
+@keyframes fx-leaf { from { transform: perspective(75rem) rotateY(-55deg); opacity: 0.3; } to { transform: none; opacity: 1; } }
 @keyframes fx-fade { from { opacity: 0; } to { opacity: 1; } }
 
 .fx-fade { animation: fx-fade 0.3s ease-out both; }
@@ -65,6 +66,9 @@ body {
 .fx-glow { animation: fx-glow 1.6s ease-out 5; }
 .fx-draw { stroke-dasharray: 1; animation: fx-draw 0.7s ease-out both; }
 .fx-link { transform-box: fill-box; transform-origin: center; animation: fx-link 0.25s ease-out both; }
+.fx-leaf { animation: fx-leaf 0.5s ease-out both; transform-origin: 0 50%; }
+.fx-book { transition: transform 0.22s; transform-origin: 0 100%; }
+@media (hover: hover) { .fx-book:hover { transform: translateY(-0.6rem) rotate(-2.5deg); } }
 .fx-door { transform-box: fill-box; animation: fx-door 0.9s ease-in-out both; }
 
 /* Without movement every effect jumps straight to its last frame, so nothing is lost but the motion. */

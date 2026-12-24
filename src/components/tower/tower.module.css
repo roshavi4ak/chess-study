@@ -1,0 +1,81 @@
+/* The Lamya's tower. Every moving class starts with "fx-", so the rule in globals.css can switch them all off. */
+.sky { background: linear-gradient(#2a1d45, #5d437d 38%, #d98a7a 78%, #ffc98a); }
+.night { background: #2a1d45; }
+.bricks {
+    background-image: linear-gradient(rgb(43 27 61 / 0.16) 3px, transparent 3px), conic-gradient(at 3px 28px, transparent 75%, rgb(43 27 61 / 0.16) 0), conic-gradient(at 3px 28px, transparent 75%, rgb(43 27 61 / 0.16) 0);
+    background-size: 100% 28px, 64px 56px, 64px 56px;
+    background-position: 0 0, 0 0, 32px 28px;
+}
+
+/* The map: the story beside the tower, or above it on a phone. */
+.layout { display: grid; grid-template: "intro" auto "tower" auto "legend" auto / minmax(0, 640px); gap: 14px 26px; justify-content: center; }
+.intro { grid-area: intro; }
+.tower { grid-area: tower; }
+.legend { grid-area: legend; align-self: start; }
+@media (min-width: 821px) {
+    .layout { grid-template: "tower intro" auto "tower legend" 1fr / minmax(0, 640px) minmax(0, 420px); }
+}
+
+/* The battle stage. While a task is open on a phone, it shrinks to leave room for the board. */
+.stage { position: relative; overflow: hidden; height: 366px; background: #6d5895; }
+.floor { position: absolute; inset: auto 0 0; height: 30%; overflow: hidden; border-top: 5px solid #2b1b3d; perspective: 260px; background: #4a3a6b; }
+.floor::before {
+    content: ""; position: absolute; left: -60%; right: -60%; top: 0; height: 260%; transform-origin: 50% 0; transform: rotateX(52deg);
+    background: repeating-conic-gradient(#efe4c8 0 25%, #8f79b0 0 50%) 50% 0 / 120px 120px;
+}
+.hero { position: absolute; left: 6%; width: 29%; bottom: 19%; }
+.foe { position: absolute; right: 4%; width: 43%; bottom: 18%; }
+.solving { height: 228px; }
+.solving .extra { display: none; }
+.solving .hero { width: 23%; bottom: 5%; }
+.solving .foe { width: 33%; bottom: 4%; }
+.wide { display: none; }
+@media (min-width: 761px) {
+    .stage, .solving { height: 690px; }
+    .hero, .solving .hero { width: 32%; bottom: 12%; }
+    .foe, .solving .foe { width: 54%; bottom: 11%; }
+    .solving .extra { display: flex; }
+    .wide { display: inline; }
+}
+/* While the child solves on a phone, the three heads stand in one row, so the card does not cover the Lamya. */
+@media (max-width: 760.98px) {
+    .solving .heads { display: flex; gap: 6px; }
+    .solving .heads li { margin: 0; gap: 3px; }
+    .solving .heads li > :nth-child(3) { display: none; }
+    .solving .heads li > :last-child { width: auto; }
+    .solving .heads li[data-asleep] { opacity: 0.4; }
+    .solving .heads li[data-asleep] > :last-child { font-size: 0; }
+}
+.loss { position: absolute; z-index: 3; color: #fff; font-size: clamp(46px, 9vw, 84px); line-height: 1; -webkit-text-stroke: 3px #2b1b3d; paint-order: stroke; }
+.shadow { filter: drop-shadow(0 6px 3px rgb(0 0 0 / 0.45)); }
+
+/* Fills and clocks */
+.fx-fill { transition: width 0.5s; }
+.fx-clock { transition: width 1s linear; }
+.fx-walk { transition: left 0.7s cubic-bezier(0.3, 0, 0.3, 1), bottom 0.7s cubic-bezier(0.3, 0, 0.3, 1); }
+.fx-lift { transition: transform 0.14s; }
+.fx-lift:active { transform: translateY(3px); }
+@media (hover: hover) { .fx-lift:hover:not(:disabled) { transform: translateY(-5px) rotate(-1deg); } }
+
+@keyframes room { 50% { box-shadow: 0 0 0 9px rgb(255 211 77 / 0.45); } }
+@keyframes breathe { 50% { transform: scale(1.02, 0.97); } }
+@keyframes jab { 35% { transform: translate(70%, -14%) rotate(14deg); } }
+@keyframes bash { 35% { transform: translate(-34%, 4%) rotate(-9deg); } }
+@keyframes hurt { 25% { transform: translateX(-5%) rotate(-5deg); } 75% { transform: translateX(5%) rotate(5deg); } }
+@keyframes brace { 40% { transform: scale(1.12); } }
+@keyframes gone { to { transform: translate(60%, -10%) scale(0.3) rotate(25deg); opacity: 0; } }
+@keyframes deal { from { transform: translateY(40px) rotate(5deg); opacity: 0; } }
+@keyframes rise { from { transform: translateY(30px) scale(0.5); } 30% { transform: translateY(0) scale(1.2); } to { transform: translateY(-34px); } }
+@keyframes flame { to { transform: scale(0.92, 1.12) skewX(3deg); } }
+@keyframes beat { 50% { transform: scale(1.13); } }
+.fx-room { animation: room 1.3s ease-in-out infinite; }
+.fx-breathe { animation: breathe 2.6s ease-in-out infinite; transform-origin: 50% 100%; }
+.fx-jab { animation: jab 0.7s ease-in-out; }
+.fx-bash { animation: bash 0.8s ease-in-out; }
+.fx-hurt { animation: hurt 0.45s 0.25s linear 2; }
+.fx-brace { animation: brace 0.8s ease-out; }
+.fx-gone { animation: gone 1.1s 0.3s ease-in both; }
+.fx-deal { animation: deal 0.35s ease-out both; }
+.fx-rise { animation: rise 1.2s ease-out both; }
+.fx-flame { animation: flame 0.5s ease-in-out infinite alternate; transform-origin: 50% 100%; }
+.fx-beat { animation: beat 1.2s ease-in-out infinite; }

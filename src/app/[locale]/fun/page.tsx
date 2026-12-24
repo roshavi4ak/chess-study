@@ -1,30 +1,18 @@
 "use client";
 
 import { useEffect, useState } from "react";
+import Image from "next/image";
+import { Balsamiq_Sans } from "next/font/google";
 import { useTranslations } from "next-intl";
 import { Link } from "@/i18n/navigation";
 import { getBotWins, getPersonalBests, type PersonalBests } from "@/app/actions/play";
+import StoryBook from "@/components/StoryBook";
 import { BOTS } from "@/lib/bots";
+import { SHELVES, type BookKey } from "@/lib/storyShelves";
+import { TOWER_LEVELS, towerKey } from "@/lib/tower";
 
-const TILES = [
-    { href: "/fun/visual-quiz", icon: "♟", key: "visualQuiz", color: "from-indigo-50 to-violet-100 dark:from-indigo-900/30 dark:to-violet-900/30" },
-    { href: "/fun/logical-chess", icon: "📖", key: "logicalChess", color: "from-blue-50 to-indigo-100 dark:from-blue-900/30 dark:to-indigo-900/30" },
-    { href: "/fun/history", icon: "📜", key: "chessHistory", color: "from-amber-50 to-stone-100 dark:from-amber-900/30 dark:to-stone-800/60" },
-    { href: "/play/bots", icon: "🐾", key: "bots", color: "from-orange-50 to-amber-100 dark:from-orange-900/30 dark:to-amber-900/30" },
-    { href: "/fun/endgames", icon: "♜", key: "endgames", color: "from-indigo-50 to-blue-100 dark:from-indigo-900/30 dark:to-blue-900/30" },
-    { href: "/fun/defense", icon: "🔎", key: "defense", color: "from-teal-50 to-emerald-100 dark:from-teal-900/30 dark:to-emerald-900/30" },
-    { href: "/games", icon: "🌍", key: "games", color: "from-green-50 to-emerald-100 dark:from-green-900/30 dark:to-emerald-900/30" },
-    { href: "/fun/streak", icon: "🔥", key: "streak", color: "from-red-50 to-orange-100 dark:from-red-900/30 dark:to-orange-900/30" },
-    { href: "/race", icon: "🏁", key: "race", color: "from-sky-50 to-blue-100 dark:from-sky-900/30 dark:to-blue-900/30" },
-    { href: "/fun/solo", icon: "♟️", key: "solo", color: "from-slate-50 to-gray-200 dark:from-slate-800/60 dark:to-gray-800/60" },
-    { href: "/fun/coordinates", icon: "🎯", key: "coordinates", color: "from-violet-50 to-purple-100 dark:from-violet-900/30 dark:to-purple-900/30" },
-    { href: "/fun/notation", icon: "✍️", key: "notation", color: "from-cyan-50 to-sky-100 dark:from-cyan-900/30 dark:to-sky-900/30" },
-    { href: "/levels", icon: "🎓", key: "levels", color: "from-yellow-50 to-lime-100 dark:from-yellow-900/30 dark:to-lime-900/30" },
-    { href: "/challenges", icon: "🤝", key: "teams", color: "from-emerald-50 to-teal-100 dark:from-emerald-900/30 dark:to-teal-900/30" },
-    { href: "/tournaments", icon: "🏆", key: "tournaments", color: "from-amber-50 to-yellow-100 dark:from-amber-900/30 dark:to-yellow-900/30" },
-    { href: "/cards", icon: "🃏", key: "cards", color: "from-pink-50 to-rose-100 dark:from-pink-900/30 dark:to-rose-900/30" },
-    { href: "/certificates", icon: "📜", key: "certificates", color: "from-stone-50 to-amber-50 dark:from-stone-800/50 dark:to-amber-900/20" },
-] as const;
+// A storybook face with clear printed letters, so the youngest children can read the titles.
+const storyFont = Balsamiq_Sans({ weight: "700", subsets: ["cyrillic", "latin"] });
 
 export default function FunPage() {
     const t = useTranslations("FunHub");
@@ -36,7 +24,9 @@ export default function FunPage() {
         getBotWins().then(wins => setBeaten(Object.values(wins).filter(count => count > 0).length)).catch(() => undefined);
     }, []);
 
-    const extra = (key: (typeof TILES)[number]["key"]) => {
+    const towersPassed = TOWER_LEVELS.filter((_, level) => bests?.byKey?.[towerKey(level)] !== undefined).length;
+    const ribbon = (key: BookKey) => {
+        if (key === "tower" && towersPassed) return t("towerPassed", { count: towersPassed, total: TOWER_LEVELS.length });
         if (key === "streak" && bests?.streak) return t("best", { score: bests.streak });
         if (key === "coordinates" && bests?.coordinates) return t("best", { score: bests.coordinates });
         if (key === "bots" && beaten !== null) return t("botsBeaten", { count: beaten, total: BOTS.length });
@@ -44,18 +34,30 @@ export default function FunPage() {
     };
 
     return (
-        <main className="max-w-6xl mx-auto py-6 px-4 sm:px-6 space-y-6">
-            <h1 className="text-3xl font-bold text-gray-900 dark:text-white">✨ {t("title")}</h1>
-            <p className="text-gray-600 dark:text-gray-300">{t("intro")}</p>
-            <div className="grid grid-cols-2 sm:grid-cols-3 gap-4">
-                {TILES.map(tile => (
-                    <Link key={tile.key} href={tile.href}
-                        className={`flex flex-col items-center text-center gap-2 rounded-2xl p-5 bg-gradient-to-br ${tile.color} border border-black/5 dark:border-white/10 hover:shadow-lg hover:-translate-y-0.5 transition`}>
-                        <span className="text-5xl leading-none" aria-hidden>{tile.icon}</span>
-                        <span className="font-bold text-lg text-gray-900 dark:text-white">{t(`${tile.key}Title`)}</span>
-                        <span className="text-sm text-gray-600 dark:text-gray-300">{t(`${tile.key}Text`)}</span>
-                        {extra(tile.key) && <span className="text-xs font-bold text-gray-800 dark:text-gray-100">{extra(tile.key)}</span>}
-                    </Link>
+        <main className="min-h-[calc(100dvh-4rem)] bg-[#4a2817] dark:bg-[#2a160c]">
+            <div className="mx-auto max-w-6xl space-y-10 px-4 pb-14 pt-6 sm:px-6">
+                <StoryBook titleFont={storyFont.className} />
+                <p className="text-[#ffe8bf]">{t("intro")}</p>
+                {SHELVES.map(shelf => (
+                    <section key={shelf.id} aria-labelledby={`shelf-${shelf.id}`}>
+                        <h2 id={`shelf-${shelf.id}`} className={`${storyFont.className} mb-4 text-2xl text-[#ffe8bf] sm:text-3xl`}>{t(`shelf_${shelf.id}`)}</h2>
+                        {/* Each book carries its own piece of the plank, so every row of a wrapped shelf stands on wood. */}
+                        <ul className={`grid grid-cols-2 gap-x-5 gap-y-7 overflow-x-clip rounded-sm px-2.5 sm:grid-cols-3 sm:gap-x-7 sm:px-3.5 ${shelf.books.length > 4 ? "lg:grid-cols-5" : "lg:grid-cols-4"}`}>
+                            {shelf.books.map(book => (
+                                <li key={book.key} className="relative flex pb-6 after:absolute after:inset-x-[-1rem] after:bottom-0 after:h-6 after:border-t-4 after:border-t-[#cf8d4c] after:bg-[#a8672f] after:border-b-[6px] after:border-b-[#6f411b] last:after:right-[-100vw]">
+                                    <Link href={book.href} style={{ backgroundColor: shelf.color }}
+                                        className="fx-book relative z-10 flex min-w-0 flex-1 flex-col overflow-hidden rounded-l rounded-r-xl border-l-[9px] border-black/30 text-white shadow-[5px_0_0_#f6efe0,6px_3px_10px_rgba(0,0,0,0.45)] focus-visible:outline-4 focus-visible:outline-offset-4 focus-visible:outline-[#ffd34d]">
+                                        <Image src={book.art} alt="" width={640} height={640} className="h-36 w-full object-cover object-[50%_25%] sm:h-48" />
+                                        {ribbon(book.key) && <span className="absolute right-2 top-0 max-w-[90%] rounded-b-lg bg-[#ffd34d] px-2 py-1 text-xs font-bold text-[#3a1f10] shadow">{ribbon(book.key)}</span>}
+                                        <span className="flex flex-1 flex-col gap-1 p-3 pb-4">
+                                            <span className={`${storyFont.className} break-words text-lg leading-tight`}>{t(`${book.key}Title`)}</span>
+                                            <span className="text-sm font-medium leading-snug">{t(`${book.key}Text`)}</span>
+                                        </span>
+                                    </Link>
+                                </li>
+                            ))}
+                        </ul>
+                    </section>
                 ))}
             </div>
         </main>

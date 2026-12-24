@@ -68,6 +68,7 @@ model User {
   assignmentsReceived Assignment[] @relation("AssignmentStudent")
   visualQuizRounds     VisualQuizRound[]
   visualQuizExposures  VisualQuizExposure[]
+  towerClimb           TowerClimb?
 
   // Fun modes (streaks, races, bots, mini-games, level tests)
   playSessions    PlaySession[]
@@ -454,6 +455,7 @@ enum PlayKind {
   SOLO_CHESS
   NOTATION
   VISUAL_QUIZ
+  TOWER
 }
 
 // One finished fun activity. Fun modes never touch the puzzle rating; personal bests, bot wins,
@@ -471,6 +473,14 @@ model PlaySession {
 
   @@index([userId, kind])
   @@index([kind, createdAt])
+}
+
+// The child's unfinished climb in the monster tower. Finished climbs are play sessions.
+model TowerClimb {
+  userId    String   @id
+  user      User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  state     Json // TowerSave in src/lib/tower.ts
+  updatedAt DateTime @updatedAt
 }
 
 model VisualQuizRound {

@@ -11,6 +11,7 @@ function sourceLoader(boundaries = {}) {
         const base = path.isAbsolute(file) ? file : path.resolve(__dirname, '../..', file);
         const filename = fs.existsSync(base) ? base : ['.ts', '.tsx'].map(ext => base + ext).find(candidate => fs.existsSync(candidate));
         if (cache.has(filename)) return cache.get(filename).exports;
+        if (filename?.endsWith('.json')) return require(filename);
         const mod = new Module(filename, module);
         mod.filename = filename;
         mod.paths = Module._nodeModulePaths(path.dirname(filename));
@@ -18,7 +19,7 @@ function sourceLoader(boundaries = {}) {
         const original = mod.require.bind(mod);
         mod.require = name => Object.hasOwn(boundaries, name) ? boundaries[name]
             : name.startsWith('@/') ? load(path.resolve(__dirname, '../../src', name.slice(2)))
-                : name.startsWith('./') ? load(path.resolve(path.dirname(filename), name)) : original(name);
+                : /^\.\.?\//.test(name) ? load(path.resolve(path.dirname(filename), name)) : original(name);
         mod._compile(ts.transpileModule(fs.readFileSync(filename, 'utf8'), {
             compilerOptions: { module: ts.ModuleKind.CommonJS, target: ts.ScriptTarget.ES2022, jsx: ts.JsxEmit.ReactJSX, esModuleInterop: true },
         }).outputText, filename);

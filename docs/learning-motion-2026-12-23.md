@@ -6,7 +6,7 @@ Built on the usage check of the same month: new children solved only about a qua
 
 1. **Easier puzzles.** Default target 300 below the child's rating; about one puzzle in five is 300 harder than that, so near the child's own level. New children start at 800 unless Lichess knows them well. See `src/lib/puzzleDifficulty.ts`. Rows saved with the old automatic setting follow the new default; coach-locked rows and the "hardest" choice are kept. Leaderboard points stay full down to 500 below the rating.
 2. **See what happens.** After a wrong move the board plays the move, frames the piece that punishes it, plays the reply and lets the lost piece fall. `src/lib/mistakeStory.ts` decides what may be said, `src/hooks/useMistakePlayback.ts` plays it, `src/components/MistakePlayback.tsx` draws it.
-3. **Characters.** `src/components/Character.tsx`: Lenny (sloth), Rook Toni and Leo (lion), with moods idle, wave, think, cheer and comfort.
+3. **Characters.** `src/components/Character.tsx`: Lenny (sloth), Leo (lion) and the six chess pieces, Rook Toni among them, with moods idle, wave, think, cheer and comfort. In the mini-games each piece presents its own world (`worldCharacter`); Leo presents Capture Island and Checkmate Castle.
 4. **Celebrations and sounds.** `src/components/Celebration.tsx` and `src/lib/sounds.ts` (made in the browser, no sound files).
 5. **Continue path.** `src/lib/continuePath.ts` picks the order: homework, reviews, new line, puzzles, level, game. `src/components/ContinuePath.tsx` shows it on the dashboard.
 6. **Moving lessons.** `lessonIdea` in `src/lib/microLessons.ts` and `src/components/LessonIdeaOverlay.tsx`: beams, chain and door. New lesson "Open the door" for Rook 2. Lessons can be read aloud.
