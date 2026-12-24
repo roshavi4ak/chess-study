@@ -2,7 +2,7 @@
 
 `/fun/tower`: a child leads Pip the Pawn up a tower and beats monsters from Bulgarian folk tales with chess tasks. Signed-in children only, because the climb is saved.
 
-**Not deployed yet.** The next deploy must run two new migrations: `20261224000000_add_tower_play_kind` and `20261224010000_add_tower_climb`. They only add a play kind and a table. They were tried on an empty copy of the current structure, and the result matched `schema.prisma`.
+Deployed on 24 December 2026 with its two migrations. See [tower-deployment-2026-12-24.md](tower-deployment-2026-12-24.md).
 
 ## Rules
 
